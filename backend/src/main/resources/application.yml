@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: orbe
+  datasource:
+    url: ${ORBE_DB_URL:jdbc:postgresql://localhost:5432/orbe}
+    username: ${ORBE_DB_USER:orbe}
+    password: ${ORBE_DB_PASSWORD}
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: ${ORBE_PORT:8080}
+  servlet:
+    session:
+      timeout: 8h
+      cookie:
+        http-only: true
+        secure: ${ORBE_COOKIE_SECURE:true}
+        same-site: lax
+
+orbe:
+  identity:
+    seed:
+      # Provisionamento local: defina ORBE_SEED_USERNAME e ORBE_SEED_PASSWORD no ambiente.
+      username: ${ORBE_SEED_USERNAME:}
+      password: ${ORBE_SEED_PASSWORD:}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

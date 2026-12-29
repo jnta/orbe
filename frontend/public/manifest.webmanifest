@@ -1,0 +1,19 @@
+{
+  "name": "Orbe",
+  "short_name": "Orbe",
+  "description": "Rotina, foco e finanças com origem conferível.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0E0F11",
+  "theme_color": "#0E0F11",
+  "icons": [
+    {
+      "src": "/brand/simbolo-claro.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
