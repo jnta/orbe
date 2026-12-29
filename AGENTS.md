@@ -26,4 +26,14 @@ Estas instruções valem para todo o repositório. Leia antes de começar:
 
 ## Comandos
 
-Ainda não há build de aplicação. Quando o walking skeleton for implementado, os comandos ficarão documentados aqui e no README. Para mudanças só de documentação, verifique links relativos, nomes de arquivos e consistência com PRD/ADRs; não rode builds pesados.
+Walking skeleton Tasks/Focus implementado; comandos reais documentados no [README.md](README.md):
+
+- `make check` — estático + domínio backend (Error Prone/NullAway, Spotless, ArchUnit/Modulith, JUnit/jqwik) e estático + Vitest frontend.
+- `make integration` — Testcontainers PostgreSQL (migrações, adapters, casos de uso, auth/CSRF, OpenAPI).
+- `make build` — `bootJar` + build de produção Vite.
+- `make e2e` — Playwright + axe (1440×900 e 390×844) com backend real e PostgreSQL descartável via Docker.
+- `make gate-pr` — `check` + `integration` + `e2e`.
+- `make mutation` — PIT em `tasks.domain` (gate profundo, threshold 85%).
+- `make openapi` — exporta `frontend/openapi/orbe-v1.json` e regenera `frontend/src/api/generated/` (não editar à mão).
+
+Para mudanças só de documentação, verifique links relativos, nomes de arquivos e consistência com PRD/ADRs; não rode builds pesados.

@@ -1,0 +1,1120 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Orbe API",
+    "description": "Contrato público do Orbe (walking skeleton Tasks/Focus). Sessão em cookie HttpOnly; mutações exigem token CSRF no cabeçalho X-XSRF-TOKEN.",
+    "version": "v1"
+  },
+  "paths": {
+    "/api/v1/tarefas": {
+      "get": {
+        "tags": [
+          "Tarefas"
+        ],
+        "summary": "Lista as tarefas, mais recentes primeiro",
+        "operationId": "listar",
+        "responses": {
+          "200": {
+            "description": "Tarefas da mais recente para a mais antiga",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TarefaResposta"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Tarefas"
+        ],
+        "summary": "Cria uma tarefa aberta",
+        "operationId": "criar",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriarTarefaRequisicao"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Tarefa criada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarefaResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Título ausente, em branco ou longo demais",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/tarefas/{id}/concluir": {
+      "post": {
+        "tags": [
+          "Tarefas"
+        ],
+        "summary": "Conclui uma tarefa (idempotente; exige foco encerrado)",
+        "operationId": "concluir",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tarefa concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarefaResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id de tarefa com formato inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tarefa não encontrada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Há foco aberto nesta tarefa ou conflito de versão",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/foco/{id}/retomar": {
+      "post": {
+        "tags": [
+          "Foco"
+        ],
+        "summary": "Retoma a sessão de foco pausada",
+        "operationId": "retomar",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sessão retomada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessaoFocoResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id inválido ou instante anterior ao início da pausa",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sessão não encontrada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A sessão não está pausada ou conflito de versão",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/foco/{id}/pausar": {
+      "post": {
+        "tags": [
+          "Foco"
+        ],
+        "summary": "Pausa a sessão de foco",
+        "operationId": "pausar",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sessão pausada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessaoFocoResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id inválido ou instante anterior ao início",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sessão não encontrada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A sessão não está ativa ou conflito de versão",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/foco/{id}/encerrar": {
+      "post": {
+        "tags": [
+          "Foco"
+        ],
+        "summary": "Encerra a sessão de foco (idempotente; não conclui a tarefa)",
+        "operationId": "encerrar",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sessão encerrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessaoFocoResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id inválido ou instante anterior ao início do intervalo aberto",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sessão não encontrada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito de versão ao encerrar a sessão",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/foco/iniciar": {
+      "post": {
+        "tags": [
+          "Foco"
+        ],
+        "summary": "Inicia foco em uma tarefa (idempotente para a mesma tarefa)",
+        "operationId": "iniciar",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IniciarFocoRequisicao"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Sessão de foco ativa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessaoFocoResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tarefa não encontrada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Já existe sessão de outra tarefa ou a tarefa está concluída",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "Autenticação"
+        ],
+        "summary": "Encerra a sessão atual e invalida o cookie",
+        "operationId": "logout",
+        "responses": {
+          "204": {
+            "description": "Sessão encerrada e cookie invalidado"
+          },
+          "403": {
+            "description": "CSRF inválido ou ausente",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "Autenticação"
+        ],
+        "summary": "Autentica o usuário provisionado e abre a sessão em cookie",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequisicao"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Usuário autenticado; cookie de sessão emitido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaSessao"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Usuário ou senha ausentes no corpo",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Usuário ou senha inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF inválido ou ausente",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas de login (5 falhas em 5 min bloqueiam por 1 min)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/foco/historico": {
+      "get": {
+        "tags": [
+          "Foco"
+        ],
+        "summary": "Lista sessões encerradas com a duração trabalhada",
+        "operationId": "historico",
+        "responses": {
+          "200": {
+            "description": "Sessões encerradas, mais recentes primeiro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SessaoHistoricoResposta"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/foco/ativa": {
+      "get": {
+        "tags": [
+          "Foco"
+        ],
+        "summary": "Consulta a sessão de foco aberta, se houver",
+        "operationId": "ativa",
+        "responses": {
+          "200": {
+            "description": "Sessão aberta ou ativa=false com sessao=null",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessaoAtivaResposta"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/session": {
+      "get": {
+        "tags": [
+          "Autenticação"
+        ],
+        "summary": "Consulta a sessão atual e emite o token CSRF",
+        "operationId": "sessao",
+        "responses": {
+          "200": {
+            "description": "Estado da sessão; usuario=null quando não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaSessao"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CriarTarefaRequisicao": {
+        "type": "object",
+        "description": "Dados para criar uma tarefa aberta.",
+        "properties": {
+          "titulo": {
+            "type": "string",
+            "description": "Título obrigatório, até 200 caracteres.",
+            "example": "Estudar arquitetura",
+            "maxLength": 200,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "titulo"
+        ]
+      },
+      "TarefaResposta": {
+        "type": "object",
+        "description": "Tarefa compartilhada do Orbe.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "Estado da tarefa: aberta ou concluida.",
+            "enum": [
+              "aberta",
+              "concluida"
+            ]
+          },
+          "criadaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "atualizadaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "atualizadaEm",
+          "criadaEm",
+          "id",
+          "status",
+          "titulo",
+          "versao"
+        ]
+      },
+      "ErroDeCampo": {
+        "type": "object",
+        "description": "Campo inválido em uma resposta 400.",
+        "properties": {
+          "campo": {
+            "type": "string",
+            "example": "titulo"
+          },
+          "mensagem": {
+            "type": "string",
+            "example": "O título é obrigatório."
+          }
+        },
+        "required": [
+          "campo",
+          "mensagem"
+        ]
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "description": "Corpo de erro no formato RFC 9457 (Problem Details).",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "URI que identifica o tipo do problema (about:blank quando genérico).",
+            "example": "about:blank"
+          },
+          "title": {
+            "type": "string",
+            "description": "Título curto e legível do erro.",
+            "example": "Conflito de estado"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Código HTTP da resposta.",
+            "example": 409
+          },
+          "detail": {
+            "type": "string",
+            "description": "Detalhe específico do erro.",
+            "example": "Já existe uma sessão de foco em andamento."
+          },
+          "instance": {
+            "type": "string",
+            "description": "Caminho da requisição que falhou.",
+            "example": "/api/v1/foco/iniciar"
+          },
+          "erros": {
+            "type": "array",
+            "description": "Lista de campos inválidos, presente em erros de validação (400).",
+            "items": {
+              "$ref": "#/components/schemas/ErroDeCampo"
+            }
+          }
+        },
+        "required": [
+          "detail",
+          "instance",
+          "status",
+          "title",
+          "type"
+        ]
+      },
+      "IntervaloResposta": {
+        "type": "object",
+        "description": "Intervalo de trabalho ou pausa de uma sessão de foco.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tipo": {
+            "type": "string",
+            "description": "Tipo do intervalo: trabalho ou pausa.",
+            "enum": [
+              "trabalho",
+              "pausa"
+            ]
+          },
+          "inicioEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fimEm": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Fim do intervalo; null enquanto o intervalo está aberto."
+          }
+        },
+        "required": [
+          "fimEm",
+          "id",
+          "inicioEm",
+          "tipo"
+        ]
+      },
+      "SessaoFocoResposta": {
+        "type": "object",
+        "description": "Sessão de foco com intervalos e duração trabalhada calculada pelo servidor.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tarefaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tarefaTitulo": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "Estado da sessão: ativa, pausada ou encerrada.",
+            "enum": [
+              "ativa",
+              "pausada",
+              "encerrada"
+            ]
+          },
+          "iniciadaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "encerradaEm": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Instante de encerramento; null enquanto a sessão está aberta."
+          },
+          "duracaoTrabalhadaMs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Tempo efetivamente trabalhado em ms, somando apenas intervalos de trabalho."
+          },
+          "intervalos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntervaloResposta"
+            }
+          },
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "duracaoTrabalhadaMs",
+          "encerradaEm",
+          "id",
+          "iniciadaEm",
+          "intervalos",
+          "status",
+          "tarefaId",
+          "tarefaTitulo",
+          "versao"
+        ]
+      },
+      "IniciarFocoRequisicao": {
+        "type": "object",
+        "description": "Dados para iniciar uma sessão de foco.",
+        "properties": {
+          "tarefaId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id da tarefa aberta em que o foco será iniciado."
+          }
+        },
+        "required": [
+          "tarefaId"
+        ]
+      },
+      "LoginRequisicao": {
+        "type": "object",
+        "description": "Credenciais do usuário local provisionado.",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "Usuário provisionado.",
+            "minLength": 1
+          },
+          "password": {
+            "type": "string",
+            "description": "Senha do usuário.",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "password",
+          "username"
+        ]
+      },
+      "RespostaSessao": {
+        "type": "object",
+        "description": "Estado da sessão autenticada do usuário local.",
+        "properties": {
+          "autenticado": {
+            "type": "boolean",
+            "description": "true quando há sessão autenticada."
+          },
+          "usuario": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Nome do usuário autenticado; null quando autenticado é false."
+          }
+        },
+        "required": [
+          "autenticado",
+          "usuario"
+        ]
+      },
+      "SessaoHistoricoResposta": {
+        "type": "object",
+        "description": "Sessão de foco encerrada no histórico, com duração trabalhada do servidor.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tarefaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tarefaTitulo": {
+            "type": "string"
+          },
+          "iniciadaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "encerradaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duracaoTrabalhadaMs": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "duracaoTrabalhadaMs",
+          "encerradaEm",
+          "id",
+          "iniciadaEm",
+          "tarefaId",
+          "tarefaTitulo"
+        ]
+      },
+      "SessaoAtivaResposta": {
+        "type": "object",
+        "description": "Consulta da sessão de foco aberta (ativa ou pausada).",
+        "properties": {
+          "ativa": {
+            "type": "boolean",
+            "description": "true se há sessão aberta."
+          },
+          "sessao": {
+            "description": "Sessão aberta; null quando ativa é false.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SessaoFocoResposta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "ativa",
+          "sessao"
+        ]
+      }
+    },
+    "securitySchemes": {
+      "cookieAuth": {
+        "type": "apiKey",
+        "name": "JSESSIONID",
+        "in": "cookie"
+      }
+    }
+  }
+}

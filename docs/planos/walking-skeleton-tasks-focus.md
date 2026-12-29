@@ -1,6 +1,6 @@
 # Plano — Walking skeleton Tasks/Focus
 
-- **Status:** proposto (aguardando início da implementação)
+- **Status:** implementado em branch/worktree isolada (`feat/walking-skeleton-tasks-focus`); aguardando revisão independente e PR
 - **Data:** 29/12/2026
 - **Base:** [PRD 0.1](../prd.md), [ADR 0001](../adr/0001-stack-arquitetura.md), [ADR 0002](../adr/0002-verificacao-gates.md)
 
@@ -79,3 +79,16 @@ Provar o caminho completo de ponta a ponta no menor recorte útil: **criar uma t
 - **Auth mínimo:** o login local usa senha provisionada por configuração/seed com sessão de servidor, conforme o ADR 0001; não deixar autenticação para depois do primeiro e2e e nunca versionar credenciais.
 - **Relógio:** usar `Clock` injetado e calcular a partir de intervalos persistidos; nunca confiar em contador em memória.
 - **Escopo:** o recorte só está pronto quando o caminho completo UI → API → Postgres → UI passa; módulos extras devem esperar.
+
+## Evidências da implementação (29/12/2026)
+
+- **Branch/worktree:** `feat/walking-skeleton-tasks-focus` em `/home/jnta/Documents/Code/worktrees/orbe-walking-skeleton-tasks-focus`, derivada de `origin/main` (`9980a03`).
+- **Commits focados:** `08d1115` (remoção do Flutter + esqueletos/configs), `b0c6485` (domínio tasks + jqwik), `e922169` (Flyway/PostgreSQL, adapters JDBC, `/api/v1` e OpenAPI), `b3ff0ea` (identity: login/sessão/CSRF/seed/rate limit + integração), `b3e5657` (frontend PWA/DS 2.0/Tasks-Focus/cliente gerado), seguido de `test/docs` (Playwright+axe, PIT, Makefile, README/AGENTS e este registro).
+- **Checks reais (máquina aquecida, 16 threads, via `heavy-run`):** `make check` 8,17 s (backend 3,62 s; frontend 7,37 s), `make integration` 13,62 s, `make build` 3,47 s, `make e2e` 27,54 s (Playwright + axe em 1440×900 e 390×844), `make gate-pr` 37,06 s, `make mutation` 15,12 s (PIT em `tasks.domain`: 116/127 mortos = 91,3%, 158/158 linhas, threshold 85%; 11 sobreviventes em guardas defensivas de nulo/validação).
+- **Critérios 1–8:** cobertos no README, nos testes de domínio/integração/e2e e no contrato gerado (`frontend/openapi/orbe-v1.json` → `frontend/src/api/generated/`).
+- **Limitações:** sessão e limite de login em memória (processo único); PWA só shell/assets (sem offline IndexedDB/outbox); e2e exige Docker local; nenhuma integração externa (IA/Open Finance) foi incluída.
+
+### Correções da revisão independente (29/12/2026)
+
+- **Commits:** `5fbcad7` (contrato OpenAPI documentado: Problem Details, obrigatórios e anuláveis, spec 3.1 + cliente regenerado), `1467f7c` (higiene da geração/exportação: diretório temporário sem órfãos e export só substitui após HTTP 200), `20b2a5b` (relógio do frontend usa `duracaoTrabalhadaMs` do servidor + delta monotônico `performance.now()`; testes de formatação/tick; e2e prova timer restaurado e avançando após reload), `87aff7c` (limitador com TTL, normalização e teto de 1.024 chaves; integração cobre 401 após logout e 429 do rate limit), seguido do commit de evidências/tempos.
+- **Checks reais após correções (máquina aquecida, via `heavy-run`):** `make check` 7,31 s (53 testes rápidos backend + 8 Vitest), `./gradlew integrationTest --rerun-tasks` 22,96 s (9 testes), `make build` 3,35 s, `make e2e` 28,33 s (2/2 viewports, axe zero violações), `make gate-pr` 38,03 s aquecido e 64,53 s do zero (`make clean && make gate-pr`), `make mutation` 14,74 s (PIT 116/127 = 91,3%, 158/158 linhas, threshold 85%, 11 sobreviventes em guardas defensivas de validação/nulo).
