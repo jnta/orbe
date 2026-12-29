@@ -1,0 +1,98 @@
+:root {
+  --orbe-carbon: #0e0f11;
+  --orbe-graphite: #191b1e;
+  --orbe-titanium: #4c5056;
+  --orbe-silver: #abb0b7;
+  --orbe-porcelain: #f4f5f6;
+  --orbe-glacier: #a9ddff;
+  --orbe-control: #818a95;
+  --orbe-warning: #f3cc79;
+  --orbe-error: #ff999f;
+  --orbe-canvas: var(--orbe-carbon);
+  --orbe-surface: var(--orbe-graphite);
+  --orbe-divider: var(--orbe-titanium);
+  --orbe-text: var(--orbe-porcelain);
+  --orbe-secondary: var(--orbe-silver);
+  --orbe-action: var(--orbe-glacier);
+  --orbe-focus: var(--orbe-glacier);
+  --orbe-onAction: var(--orbe-carbon);
+  --orbe-border: var(--orbe-control);
+  --orbe-attention: var(--orbe-warning);
+  --orbe-danger: var(--orbe-error);
+  --orbe-space-4: 4px;
+  --orbe-space-8: 8px;
+  --orbe-space-12: 12px;
+  --orbe-space-16: 16px;
+  --orbe-space-24: 24px;
+  --orbe-space-32: 32px;
+  --orbe-space-48: 48px;
+  --orbe-space-64: 64px;
+  --orbe-space-96: 96px;
+  --orbe-button: 8px;
+  --orbe-dialog: 16px;
+  --orbe-feedback: 120ms;
+  --orbe-panel: 180ms;
+  --orbe-rail: 72px;
+  --orbe-expanded: 232px;
+  --orbe-gutter: 24px;
+  --orbe-target: 44px;
+  --orbe-display: 52px;
+  --orbe-display-line: 60px;
+  --orbe-title: 32px;
+  --orbe-title-line: 40px;
+  --orbe-body: 16px;
+  --orbe-body-line: 24px;
+  --orbe-label: 14px;
+  --orbe-label-line: 20px;
+  --orbe-caption: 12px;
+  --orbe-caption-line: 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --orbe-feedback: 0ms;
+    --orbe-panel: 0ms;
+  }
+}
+:root {
+  --orbe-jade: #60e6a9;
+  --orbe-coral: #ff9989;
+  --orbe-lavender: #c4aaff;
+  --orbe-aqua: #75d9ff;
+  --orbe-amber: #f3cc79;
+  --orbe-mint: #86ebc0;
+  --orbe-water: var(--orbe-aqua);
+  --orbe-sleep: var(--orbe-lavender);
+  --orbe-weight: var(--orbe-amber);
+  --orbe-movement: var(--orbe-mint);
+  --orbe-training: var(--orbe-coral);
+  --orbe-insight: var(--orbe-glacier);
+  --orbe-accent: var(--orbe-glacier);
+}
+[data-orbe='finance'] {
+  --orbe-accent: var(--orbe-jade);
+}
+[data-orbe='health'] {
+  --orbe-accent: var(--orbe-coral);
+}
+[data-orbe='learn'] {
+  --orbe-accent: var(--orbe-lavender);
+}
+[data-orbe='global'] {
+  --orbe-accent: var(--orbe-glacier);
+}
+[data-density='analytical'] {
+  --orbe-gap: 16px;
+  --orbe-value: 32px;
+}
+[data-density='contemplative'] {
+  --orbe-gap: 32px;
+  --orbe-value: 52px;
+}
+[data-density='operational'] {
+  --orbe-gap: 12px;
+  --orbe-value: 16px;
+}
+[data-density='immersive'] {
+  --orbe-gap: 24px;
+  --orbe-value: 52px;
+}
