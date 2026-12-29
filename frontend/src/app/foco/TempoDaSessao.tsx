@@ -1,6 +1,6 @@
 import type { SessaoFoco } from '../../api/modelos';
-import { calcularDuracaoTrabalhadaMs, formatarCronometro } from './duracao';
-import { useAgora } from './useAgora';
+import { formatarCronometro, tempoExibidoMs } from './duracao';
+import { useRelogioMonotonico } from './useRelogioMonotonico';
 
 interface Props {
   sessao: SessaoFoco;
@@ -8,8 +8,8 @@ interface Props {
 }
 
 export function TempoDaSessao({ sessao, className }: Props) {
-  const agora = useAgora();
-  const duracaoMs = calcularDuracaoTrabalhadaMs(sessao, agora);
+  const agoraMonotonicoMs = useRelogioMonotonico();
+  const duracaoMs = tempoExibidoMs(sessao, agoraMonotonicoMs);
   const texto = formatarCronometro(duracaoMs);
   return (
     <span className={className} role="timer" aria-label={`Tempo trabalhado: ${texto}`}>

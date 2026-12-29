@@ -1,56 +1,40 @@
 import { describe, expect, it } from 'vitest';
-import type { Intervalo } from '../src/api/modelos';
-import { calcularDuracaoTrabalhadaMs, formatarCronometro } from '../src/app/foco/duracao';
+import { formatarCronometro, tempoExibidoMs } from '../src/app/foco/duracao';
 
-function intervalo(tipo: Intervalo['tipo'], inicioIso: string, fimIso: string | null): Intervalo {
-  return { id: `${tipo}-${inicioIso}`, tipo, inicioEm: inicioIso, fimEm: fimIso };
+function sessao(
+  status: 'ativa' | 'pausada' | 'encerrada',
+  duracaoTrabalhadaMs: number,
+  recebidaEmMs: number,
+) {
+  return { status, duracaoTrabalhadaMs, recebidaEmMs };
 }
 
-const INICIO = '2026-12-29T12:00:00.000Z';
-const EM = (segundos: number) => new Date(Date.parse(INICIO) + segundos * 1000).toISOString();
+describe('tempoExibidoMs (base do servidor + tick monotônico)', () => {
+  it('usa a duração do servidor como base enquanto a sessão está ativa', () => {
+    const ativa = sessao('ativa', 3_000, 1_000);
 
-describe('calcularDuracaoTrabalhadaMs', () => {
-  it('soma o intervalo de trabalho aberto até agora', () => {
-    const sessao = {
-      intervalos: [intervalo('trabalho', INICIO, null)],
-    };
-    expect(calcularDuracaoTrabalhadaMs(sessao, Date.parse(EM(12)))).toBe(12_000);
+    expect(tempoExibidoMs(ativa, 1_000)).toBe(3_000);
+    expect(tempoExibidoMs(ativa, 2_500)).toBe(4_500);
   });
 
-  it('desconta pausas entre trabalhos e usa apenas os intervalos de trabalho', () => {
-    const sessao = {
-      intervalos: [
-        intervalo('trabalho', EM(0), EM(2)),
-        intervalo('pausa', EM(2), EM(10)),
-        intervalo('trabalho', EM(10), null),
-      ],
-    };
-    expect(calcularDuracaoTrabalhadaMs(sessao, Date.parse(EM(13)))).toBe(5_000);
+  it('não depende do relógio de parede do cliente: só do delta monotônico recebido', () => {
+    // Duas sessões com a mesma base e o mesmo delta exibem o mesmo tempo, qualquer que seja a
+    // "parede"; o servidor é quem calcula a duração a partir dos intervalos.
+    const comRelogioLocalAtrasado = sessao('ativa', 12_000, 50_000);
+    const comRelogioLocalAdiantado = sessao('ativa', 12_000, 10);
+
+    expect(tempoExibidoMs(comRelogioLocalAtrasado, 51_250)).toBe(13_250);
+    expect(tempoExibidoMs(comRelogioLocalAdiantado, 1_260)).toBe(13_250);
   });
 
-  it('mantém o tempo constante durante a pausa', () => {
-    const sessao = {
-      intervalos: [intervalo('trabalho', EM(0), EM(4)), intervalo('pausa', EM(4), null)],
-    };
-    expect(calcularDuracaoTrabalhadaMs(sessao, Date.parse(EM(4)))).toBe(4_000);
-    expect(calcularDuracaoTrabalhadaMs(sessao, Date.parse(EM(400)))).toBe(4_000);
+  it('não avança quando a sessão está pausada ou encerrada', () => {
+    expect(tempoExibidoMs(sessao('pausada', 4_000, 1_000), 60_000)).toBe(4_000);
+    expect(tempoExibidoMs(sessao('encerrada', 7_500, 1_000), 60_000)).toBe(7_500);
   });
 
-  it('nunca devolve duração negativa se o relógio local estiver antes do início', () => {
-    const sessao = {
-      intervalos: [intervalo('trabalho', EM(30), null)],
-    };
-    expect(calcularDuracaoTrabalhadaMs(sessao, Date.parse(EM(0)))).toBe(0);
-  });
-
-  it('ignora intervalos com datas inválidas', () => {
-    const sessao = {
-      intervalos: [
-        intervalo('trabalho', 'data-invalida', null),
-        intervalo('trabalho', EM(0), EM(1)),
-      ],
-    };
-    expect(calcularDuracaoTrabalhadaMs(sessao, Date.parse(EM(5)))).toBe(1_000);
+  it('mantém o delta monotônico não negativo e a base não negativa', () => {
+    expect(tempoExibidoMs(sessao('ativa', 3_000, 5_000), 4_000)).toBe(3_000);
+    expect(tempoExibidoMs(sessao('ativa', -500, 1_000), 1_200)).toBe(200);
   });
 });
 

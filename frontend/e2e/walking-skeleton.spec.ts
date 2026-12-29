@@ -110,7 +110,12 @@ test('fluxo crítico Tasks/Focus: login, tarefa, foco com pausa, troca de rota, 
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Hoje' })).toBeVisible();
   await expect(page.locator('.today-focus .today-focus__title')).toHaveText(titulo);
-  await expect(page.locator('.today-focus .timer')).toBeVisible();
+  const timerAposReload = page.locator('.today-focus .timer');
+  await expect(timerAposReload).toBeVisible();
+  const textoAposReload = (await timerAposReload.textContent()) ?? '';
+  expect(textoAposReload).not.toBe('');
+  expect(textoAposReload).not.toBe('00:00:00');
+  await expect(timerAposReload).not.toHaveText(textoAposReload, { timeout: 4_000 });
 
   await page.getByRole('link', { name: 'Tasks', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Pausar foco' })).toBeVisible();

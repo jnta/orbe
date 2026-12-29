@@ -1,29 +1,21 @@
 import type { SessaoFoco } from '../../api/modelos';
 
 /**
- * Apresentação do tempo de foco a partir dos intervalos persistidos (nunca de um contador
- * acumulado em setInterval): soma somente intervalos de trabalho; pausas não contam e o resultado
- * nunca é negativo. A regra canônica vive no backend; aqui é exibição ao vivo do mesmo modelo.
+ * Tempo de foco exibido: usa a duração calculada pelo servidor (fonte única da regra, a partir
+ * dos intervalos persistidos) e acrescenta apenas o delta monotônico de apresentação desde a
+ * resposta enquanto a sessão está ATIVA. Sessão pausada/encerrada não avança. O relógio
+ * monotônico é injetado para o teste e vem de performance.now() na UI, nunca de Date.now().
  */
-export function calcularDuracaoTrabalhadaMs(
-  sessao: Pick<SessaoFoco, 'intervalos'>,
-  agoraMs: number,
+export function tempoExibidoMs(
+  sessao: Pick<SessaoFoco, 'status' | 'duracaoTrabalhadaMs' | 'recebidaEmMs'>,
+  agoraMonotonicoMs: number,
 ): number {
-  let total = 0;
-  for (const intervalo of sessao.intervalos) {
-    if (intervalo.tipo !== 'trabalho') continue;
-    const inicio = Date.parse(intervalo.inicioEm);
-    if (Number.isNaN(inicio)) continue;
-    let fim: number;
-    if (intervalo.fimEm === null) {
-      fim = Math.max(inicio, agoraMs);
-    } else {
-      fim = Date.parse(intervalo.fimEm);
-      if (Number.isNaN(fim)) continue;
-    }
-    total += Math.max(0, fim - inicio);
+  const base = Math.max(0, sessao.duracaoTrabalhadaMs);
+  if (sessao.status !== 'ativa') {
+    return base;
   }
-  return total;
+  const delta = Math.max(0, agoraMonotonicoMs - sessao.recebidaEmMs);
+  return base + delta;
 }
 
 export function formatarCronometro(ms: number): string {
