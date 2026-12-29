@@ -25,7 +25,14 @@ export interface SessaoFoco {
   status: StatusSessao;
   iniciadaEm: string;
   encerradaEm: string | null;
+  /** Duração calculada pelo servidor a partir dos intervalos persistidos (base do relógio). */
   duracaoTrabalhadaMs: number;
+  /**
+   * Marca monotônica (performance.now) de quando a resposta que trouxe duracaoTrabalhadaMs
+   * chegou ao cliente. Serve apenas para o tick de apresentação enquanto a sessão está ativa;
+   * a regra de duração continua no backend.
+   */
+  recebidaEmMs: number;
   intervalos: Intervalo[];
   versao: number;
 }

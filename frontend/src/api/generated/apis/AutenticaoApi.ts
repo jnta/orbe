@@ -19,6 +19,11 @@ import {
     LoginRequisicaoToJSON,
 } from '../models/LoginRequisicao';
 import {
+    type ProblemDetails,
+    ProblemDetailsFromJSON,
+    ProblemDetailsToJSON,
+} from '../models/ProblemDetails';
+import {
     type RespostaSessao,
     RespostaSessaoFromJSON,
     RespostaSessaoToJSON,

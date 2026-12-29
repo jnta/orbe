@@ -14,13 +14,13 @@
 
 import { mapValues } from '../runtime';
 /**
- * 
+ * Dados para criar uma tarefa aberta.
  * @export
  * @interface CriarTarefaRequisicao
  */
 export interface CriarTarefaRequisicao {
     /**
-     * 
+     * Título obrigatório, até 200 caracteres.
      */
     titulo: string;
 }

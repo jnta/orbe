@@ -14,13 +14,13 @@
 
 import { mapValues } from '../runtime';
 /**
- * 
+ * Dados para iniciar uma sessão de foco.
  * @export
  * @interface IniciarFocoRequisicao
  */
 export interface IniciarFocoRequisicao {
     /**
-     * 
+     * Id da tarefa aberta em que o foco será iniciado.
      */
     tarefaId: string;
 }

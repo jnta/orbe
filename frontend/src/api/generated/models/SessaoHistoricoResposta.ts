@@ -14,7 +14,7 @@
 
 import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
- * 
+ * Sessão de foco encerrada no histórico, com duração trabalhada do servidor.
  * @export
  * @interface SessaoHistoricoResposta
  */
@@ -22,33 +22,39 @@ export interface SessaoHistoricoResposta {
     /**
      * 
      */
-    id?: string | undefined;
+    id: string;
     /**
      * 
      */
-    tarefaId?: string | undefined;
+    tarefaId: string;
     /**
      * 
      */
-    tarefaTitulo?: string | undefined;
+    tarefaTitulo: string;
     /**
      * 
      */
-    iniciadaEm?: Date | undefined;
+    iniciadaEm: Date;
     /**
      * 
      */
-    encerradaEm?: Date | undefined;
+    encerradaEm: Date;
     /**
      * 
      */
-    duracaoTrabalhadaMs?: number | undefined;
+    duracaoTrabalhadaMs: number;
 }
 
 /**
  * Check if a given object implements the SessaoHistoricoResposta interface.
  */
 export function instanceOfSessaoHistoricoResposta(value: object): value is SessaoHistoricoResposta {
+    if (!('id' in value) || value['id'] === undefined) return false;
+    if (!('tarefaId' in value) || value['tarefaId'] === undefined) return false;
+    if (!('tarefaTitulo' in value) || value['tarefaTitulo'] === undefined) return false;
+    if (!('iniciadaEm' in value) || value['iniciadaEm'] === undefined) return false;
+    if (!('encerradaEm' in value) || value['encerradaEm'] === undefined) return false;
+    if (!('duracaoTrabalhadaMs' in value) || value['duracaoTrabalhadaMs'] === undefined) return false;
     return true;
 }
 
@@ -62,12 +68,12 @@ export function SessaoHistoricoRespostaFromJSONTyped(json: any, ignoreDiscrimina
     }
     return {
         
-        'id': json['id'] == null ? undefined : json['id'],
-        'tarefaId': json['tarefaId'] == null ? undefined : json['tarefaId'],
-        'tarefaTitulo': json['tarefaTitulo'] == null ? undefined : json['tarefaTitulo'],
-        'iniciadaEm': json['iniciadaEm'] == null ? undefined : (parseDateTime(json['iniciadaEm'])),
-        'encerradaEm': json['encerradaEm'] == null ? undefined : (parseDateTime(json['encerradaEm'])),
-        'duracaoTrabalhadaMs': json['duracaoTrabalhadaMs'] == null ? undefined : json['duracaoTrabalhadaMs'],
+        'id': json['id'],
+        'tarefaId': json['tarefaId'],
+        'tarefaTitulo': json['tarefaTitulo'],
+        'iniciadaEm': (json['iniciadaEm'] == null ? json['iniciadaEm'] : parseDateTime(json['iniciadaEm'])),
+        'encerradaEm': (json['encerradaEm'] == null ? json['encerradaEm'] : parseDateTime(json['encerradaEm'])),
+        'duracaoTrabalhadaMs': json['duracaoTrabalhadaMs'],
     };
 }
 

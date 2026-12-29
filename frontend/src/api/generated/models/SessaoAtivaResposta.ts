@@ -22,25 +22,27 @@ import {
 } from './SessaoFocoResposta';
 
 /**
- * 
+ * Consulta da sessão de foco aberta (ativa ou pausada).
  * @export
  * @interface SessaoAtivaResposta
  */
 export interface SessaoAtivaResposta {
     /**
-     * 
+     * true se há sessão aberta.
      */
-    ativa?: boolean | undefined;
+    ativa: boolean;
     /**
-     * 
+     * Sessão aberta; null quando ativa é false.
      */
-    sessao?: SessaoFocoResposta | undefined;
+    sessao: SessaoFocoResposta | null;
 }
 
 /**
  * Check if a given object implements the SessaoAtivaResposta interface.
  */
 export function instanceOfSessaoAtivaResposta(value: object): value is SessaoAtivaResposta {
+    if (!('ativa' in value) || value['ativa'] === undefined) return false;
+    if (!('sessao' in value) || value['sessao'] === undefined) return false;
     return true;
 }
 
@@ -54,8 +56,8 @@ export function SessaoAtivaRespostaFromJSONTyped(json: any, ignoreDiscriminator:
     }
     return {
         
-        'ativa': json['ativa'] == null ? undefined : json['ativa'],
-        'sessao': json['sessao'] == null ? undefined : SessaoFocoRespostaFromJSON(json['sessao']),
+        'ativa': json['ativa'],
+        'sessao': SessaoFocoRespostaFromJSON(json['sessao']),
     };
 }
 

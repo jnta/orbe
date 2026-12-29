@@ -19,6 +19,11 @@ import {
     CriarTarefaRequisicaoToJSON,
 } from '../models/CriarTarefaRequisicao';
 import {
+    type ProblemDetails,
+    ProblemDetailsFromJSON,
+    ProblemDetailsToJSON,
+} from '../models/ProblemDetails';
+import {
     type TarefaResposta,
     TarefaRespostaFromJSON,
     TarefaRespostaToJSON,

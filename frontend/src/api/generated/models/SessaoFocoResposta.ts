@@ -22,7 +22,7 @@ import {
 } from './IntervaloResposta';
 
 /**
- * 
+ * Sessão de foco com intervalos e duração trabalhada calculada pelo servidor.
  * @export
  * @interface SessaoFocoResposta
  */
@@ -30,45 +30,65 @@ export interface SessaoFocoResposta {
     /**
      * 
      */
-    id?: string | undefined;
+    id: string;
     /**
      * 
      */
-    tarefaId?: string | undefined;
+    tarefaId: string;
     /**
      * 
      */
-    tarefaTitulo?: string | undefined;
+    tarefaTitulo: string;
+    /**
+     * Estado da sessão: ativa, pausada ou encerrada.
+     */
+    status: SessaoFocoRespostaStatusEnum;
     /**
      * 
      */
-    status?: string | undefined;
+    iniciadaEm: Date;
+    /**
+     * Instante de encerramento; null enquanto a sessão está aberta.
+     */
+    encerradaEm: Date | null;
+    /**
+     * Tempo efetivamente trabalhado em ms, somando apenas intervalos de trabalho.
+     */
+    duracaoTrabalhadaMs: number;
     /**
      * 
      */
-    iniciadaEm?: Date | undefined;
+    intervalos: Array<IntervaloResposta>;
     /**
      * 
      */
-    encerradaEm?: Date | undefined;
-    /**
-     * 
-     */
-    duracaoTrabalhadaMs?: number | undefined;
-    /**
-     * 
-     */
-    intervalos?: Array<IntervaloResposta> | undefined;
-    /**
-     * 
-     */
-    versao?: number | undefined;
+    versao: number;
 }
+
+/**
+* @export
+* @enum {string}
+*/
+export enum SessaoFocoRespostaStatusEnum {
+    ativa = 'ativa',
+    pausada = 'pausada',
+    encerrada = 'encerrada'
+}
+
 
 /**
  * Check if a given object implements the SessaoFocoResposta interface.
  */
 export function instanceOfSessaoFocoResposta(value: object): value is SessaoFocoResposta {
+    if (!('id' in value) || value['id'] === undefined) return false;
+    if (!('tarefaId' in value) || value['tarefaId'] === undefined) return false;
+    if (!('tarefaTitulo' in value) || value['tarefaTitulo'] === undefined) return false;
+    if (!('status' in value) || value['status'] === undefined) return false;
+    if (!('iniciadaEm' in value) || value['iniciadaEm'] === undefined) return false;
+    if (!('encerradaEm' in value) || value['encerradaEm'] === undefined) return false;
+    if (!('duracaoTrabalhadaMs' in value) || value['duracaoTrabalhadaMs'] === undefined) return false;
+    if (!('intervalos' in value) || value['intervalos'] === undefined) return false;
+    if (!('versao' in value) || value['versao'] === undefined) return false;
     return true;
 }
 
@@ -82,15 +102,15 @@ export function SessaoFocoRespostaFromJSONTyped(json: any, ignoreDiscriminator: 
     }
     return {
         
-        'id': json['id'] == null ? undefined : json['id'],
-        'tarefaId': json['tarefaId'] == null ? undefined : json['tarefaId'],
-        'tarefaTitulo': json['tarefaTitulo'] == null ? undefined : json['tarefaTitulo'],
-        'status': json['status'] == null ? undefined : json['status'],
-        'iniciadaEm': json['iniciadaEm'] == null ? undefined : (parseDateTime(json['iniciadaEm'])),
-        'encerradaEm': json['encerradaEm'] == null ? undefined : (parseDateTime(json['encerradaEm'])),
-        'duracaoTrabalhadaMs': json['duracaoTrabalhadaMs'] == null ? undefined : json['duracaoTrabalhadaMs'],
-        'intervalos': json['intervalos'] == null ? undefined : ((json['intervalos'] as Array<any>).map(IntervaloRespostaFromJSON)),
-        'versao': json['versao'] == null ? undefined : json['versao'],
+        'id': json['id'],
+        'tarefaId': json['tarefaId'],
+        'tarefaTitulo': json['tarefaTitulo'],
+        'status': json['status'],
+        'iniciadaEm': (json['iniciadaEm'] == null ? json['iniciadaEm'] : parseDateTime(json['iniciadaEm'])),
+        'encerradaEm': (json['encerradaEm'] == null ? null : parseDateTime(json['encerradaEm'])),
+        'duracaoTrabalhadaMs': json['duracaoTrabalhadaMs'],
+        'intervalos': ((json['intervalos'] as Array<any>).map(IntervaloRespostaFromJSON)),
+        'versao': json['versao'],
     };
 }
 
@@ -112,7 +132,7 @@ export function SessaoFocoRespostaToJSONTyped(value?: SessaoFocoResposta | null,
         'iniciadaEm': value['iniciadaEm'] == null ? value['iniciadaEm'] : serializeDateTime(value['iniciadaEm']),
         'encerradaEm': value['encerradaEm'] == null ? value['encerradaEm'] : serializeDateTime(value['encerradaEm']),
         'duracaoTrabalhadaMs': value['duracaoTrabalhadaMs'],
-        'intervalos': value['intervalos'] == null ? undefined : ((value['intervalos'] as Array<any>).map(IntervaloRespostaToJSON)),
+        'intervalos': ((value['intervalos'] as Array<any>).map(IntervaloRespostaToJSON)),
         'versao': value['versao'],
     };
 }

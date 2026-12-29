@@ -2,8 +2,13 @@ package dev.jnta.orbe.identity.adapter.in;
 
 import dev.jnta.orbe.identity.application.LimitadorDeTentativas;
 import dev.jnta.orbe.shared.ErroDeDominio;
+import dev.jnta.orbe.shared.adapter.in.dto.ProblemaResposta;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.Cookie;
@@ -59,6 +64,15 @@ public class AuthController {
    */
   @GetMapping("/session")
   @Operation(summary = "Consulta a sessão atual e emite o token CSRF")
+  @ApiResponses({
+    @ApiResponse(
+        responseCode = "200",
+        description = "Estado da sessão; usuario=null quando não autenticado",
+        content =
+            @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = RespostaSessao.class)))
+  })
   public RespostaSessao sessao(
       @Parameter(hidden = true) @Nullable @AuthenticationPrincipal UserDetails usuario,
       @Parameter(hidden = true) CsrfToken csrfToken) {
@@ -71,6 +85,43 @@ public class AuthController {
 
   @PostMapping("/login")
   @Operation(summary = "Autentica o usuário provisionado e abre a sessão em cookie")
+  @ApiResponses({
+    @ApiResponse(
+        responseCode = "200",
+        description = "Usuário autenticado; cookie de sessão emitido",
+        content =
+            @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = RespostaSessao.class))),
+    @ApiResponse(
+        responseCode = "400",
+        description = "Usuário ou senha ausentes no corpo",
+        content =
+            @Content(
+                mediaType = "application/problem+json",
+                schema = @Schema(implementation = ProblemaResposta.class))),
+    @ApiResponse(
+        responseCode = "401",
+        description = "Usuário ou senha inválidos",
+        content =
+            @Content(
+                mediaType = "application/problem+json",
+                schema = @Schema(implementation = ProblemaResposta.class))),
+    @ApiResponse(
+        responseCode = "403",
+        description = "CSRF inválido ou ausente",
+        content =
+            @Content(
+                mediaType = "application/problem+json",
+                schema = @Schema(implementation = ProblemaResposta.class))),
+    @ApiResponse(
+        responseCode = "429",
+        description = "Muitas tentativas de login (5 falhas em 5 min bloqueiam por 1 min)",
+        content =
+            @Content(
+                mediaType = "application/problem+json",
+                schema = @Schema(implementation = ProblemaResposta.class)))
+  })
   public RespostaSessao login(
       @Valid @RequestBody LoginRequisicao requisicao,
       HttpServletRequest requisicaoHttp,
@@ -101,6 +152,16 @@ public class AuthController {
   @PostMapping("/logout")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @Operation(summary = "Encerra a sessão atual e invalida o cookie")
+  @ApiResponses({
+    @ApiResponse(responseCode = "204", description = "Sessão encerrada e cookie invalidado"),
+    @ApiResponse(
+        responseCode = "403",
+        description = "CSRF inválido ou ausente",
+        content =
+            @Content(
+                mediaType = "application/problem+json",
+                schema = @Schema(implementation = ProblemaResposta.class)))
+  })
   public void logout(HttpServletRequest requisicaoHttp, HttpServletResponse respostaHttp) {
     SecurityContextHolder.clearContext();
     HttpSession sessao = requisicaoHttp.getSession(false);

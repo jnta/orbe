@@ -14,7 +14,7 @@
 
 import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
- * 
+ * Intervalo de trabalho ou pausa de uma sessão de foco.
  * @export
  * @interface IntervaloResposta
  */
@@ -22,25 +22,39 @@ export interface IntervaloResposta {
     /**
      * 
      */
-    id?: string | undefined;
+    id: string;
+    /**
+     * Tipo do intervalo: trabalho ou pausa.
+     */
+    tipo: IntervaloRespostaTipoEnum;
     /**
      * 
      */
-    tipo?: string | undefined;
+    inicioEm: Date;
     /**
-     * 
+     * Fim do intervalo; null enquanto o intervalo está aberto.
      */
-    inicioEm?: Date | undefined;
-    /**
-     * 
-     */
-    fimEm?: Date | undefined;
+    fimEm: Date | null;
 }
+
+/**
+* @export
+* @enum {string}
+*/
+export enum IntervaloRespostaTipoEnum {
+    trabalho = 'trabalho',
+    pausa = 'pausa'
+}
+
 
 /**
  * Check if a given object implements the IntervaloResposta interface.
  */
 export function instanceOfIntervaloResposta(value: object): value is IntervaloResposta {
+    if (!('id' in value) || value['id'] === undefined) return false;
+    if (!('tipo' in value) || value['tipo'] === undefined) return false;
+    if (!('inicioEm' in value) || value['inicioEm'] === undefined) return false;
+    if (!('fimEm' in value) || value['fimEm'] === undefined) return false;
     return true;
 }
 
@@ -54,10 +68,10 @@ export function IntervaloRespostaFromJSONTyped(json: any, ignoreDiscriminator: b
     }
     return {
         
-        'id': json['id'] == null ? undefined : json['id'],
-        'tipo': json['tipo'] == null ? undefined : json['tipo'],
-        'inicioEm': json['inicioEm'] == null ? undefined : (parseDateTime(json['inicioEm'])),
-        'fimEm': json['fimEm'] == null ? undefined : (parseDateTime(json['fimEm'])),
+        'id': json['id'],
+        'tipo': json['tipo'],
+        'inicioEm': (json['inicioEm'] == null ? json['inicioEm'] : parseDateTime(json['inicioEm'])),
+        'fimEm': (json['fimEm'] == null ? null : parseDateTime(json['fimEm'])),
     };
 }
 

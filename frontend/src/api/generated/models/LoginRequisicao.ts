@@ -14,17 +14,17 @@
 
 import { mapValues } from '../runtime';
 /**
- * 
+ * Credenciais do usuário local provisionado.
  * @export
  * @interface LoginRequisicao
  */
 export interface LoginRequisicao {
     /**
-     * 
+     * Usuário provisionado.
      */
     username: string;
     /**
-     * 
+     * Senha do usuário.
      */
     password: string;
 }

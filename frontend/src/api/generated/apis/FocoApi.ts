@@ -19,6 +19,11 @@ import {
     IniciarFocoRequisicaoToJSON,
 } from '../models/IniciarFocoRequisicao';
 import {
+    type ProblemDetails,
+    ProblemDetailsFromJSON,
+    ProblemDetailsToJSON,
+} from '../models/ProblemDetails';
+import {
     type SessaoAtivaResposta,
     SessaoAtivaRespostaFromJSON,
     SessaoAtivaRespostaToJSON,

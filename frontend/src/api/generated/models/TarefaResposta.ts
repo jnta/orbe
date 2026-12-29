@@ -14,7 +14,7 @@
 
 import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
- * 
+ * Tarefa compartilhada do Orbe.
  * @export
  * @interface TarefaResposta
  */
@@ -22,33 +22,49 @@ export interface TarefaResposta {
     /**
      * 
      */
-    id?: string | undefined;
+    id: string;
     /**
      * 
      */
-    titulo?: string | undefined;
+    titulo: string;
+    /**
+     * Estado da tarefa: aberta ou concluida.
+     */
+    status: TarefaRespostaStatusEnum;
     /**
      * 
      */
-    status?: string | undefined;
+    criadaEm: Date;
     /**
      * 
      */
-    criadaEm?: Date | undefined;
+    atualizadaEm: Date;
     /**
      * 
      */
-    atualizadaEm?: Date | undefined;
-    /**
-     * 
-     */
-    versao?: number | undefined;
+    versao: number;
 }
+
+/**
+* @export
+* @enum {string}
+*/
+export enum TarefaRespostaStatusEnum {
+    aberta = 'aberta',
+    concluida = 'concluida'
+}
+
 
 /**
  * Check if a given object implements the TarefaResposta interface.
  */
 export function instanceOfTarefaResposta(value: object): value is TarefaResposta {
+    if (!('id' in value) || value['id'] === undefined) return false;
+    if (!('titulo' in value) || value['titulo'] === undefined) return false;
+    if (!('status' in value) || value['status'] === undefined) return false;
+    if (!('criadaEm' in value) || value['criadaEm'] === undefined) return false;
+    if (!('atualizadaEm' in value) || value['atualizadaEm'] === undefined) return false;
+    if (!('versao' in value) || value['versao'] === undefined) return false;
     return true;
 }
 
@@ -62,12 +78,12 @@ export function TarefaRespostaFromJSONTyped(json: any, ignoreDiscriminator: bool
     }
     return {
         
-        'id': json['id'] == null ? undefined : json['id'],
-        'titulo': json['titulo'] == null ? undefined : json['titulo'],
-        'status': json['status'] == null ? undefined : json['status'],
-        'criadaEm': json['criadaEm'] == null ? undefined : (parseDateTime(json['criadaEm'])),
-        'atualizadaEm': json['atualizadaEm'] == null ? undefined : (parseDateTime(json['atualizadaEm'])),
-        'versao': json['versao'] == null ? undefined : json['versao'],
+        'id': json['id'],
+        'titulo': json['titulo'],
+        'status': json['status'],
+        'criadaEm': (json['criadaEm'] == null ? json['criadaEm'] : parseDateTime(json['criadaEm'])),
+        'atualizadaEm': (json['atualizadaEm'] == null ? json['atualizadaEm'] : parseDateTime(json['atualizadaEm'])),
+        'versao': json['versao'],
     };
 }
 

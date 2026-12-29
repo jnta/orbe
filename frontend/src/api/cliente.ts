@@ -1,6 +1,7 @@
 import { AutenticaoApi, Configuration, FocoApi, ResponseError, TarefasApi } from './generated';
 import type {
   IntervaloResposta,
+  ProblemDetails,
   SessaoFocoResposta,
   SessaoHistoricoResposta,
   TarefaResposta,
@@ -76,13 +77,11 @@ async function comoErroDaApi(erro: unknown): Promise<ErroDaApi> {
     try {
       const corpo: unknown = await erro.response.json();
       if (typeof corpo === 'object' && corpo !== null) {
-        const registro = corpo as Record<string, unknown>;
-        const detalheBruto = registro['detail'];
-        const tituloBruto = registro['title'];
-        if (typeof detalheBruto === 'string' && detalheBruto.length > 0) {
-          detalhe = detalheBruto;
-        } else if (typeof tituloBruto === 'string' && tituloBruto.length > 0) {
-          detalhe = tituloBruto;
+        const problema = corpo as Partial<ProblemDetails>;
+        if (typeof problema.detail === 'string' && problema.detail.length > 0) {
+          detalhe = problema.detail;
+        } else if (typeof problema.title === 'string' && problema.title.length > 0) {
+          detalhe = problema.title;
         }
       }
     } catch {
@@ -102,38 +101,42 @@ async function executar<T>(acao: () => Promise<T>): Promise<T> {
   }
 }
 
-function exigirTexto(valor: string | undefined, campo: string): string {
-  if (valor === undefined) throw new Error(`Resposta da API sem o campo ${campo}.`);
+function exigirTexto(valor: string | null | undefined, campo: string): string {
+  if (valor === undefined || valor === null) {
+    throw new Error(`Resposta da API sem o campo ${campo}.`);
+  }
   return valor;
 }
 
-function exigirNumero(valor: number | undefined, campo: string): number {
-  if (valor === undefined) throw new Error(`Resposta da API sem o campo ${campo}.`);
+function exigirNumero(valor: number | null | undefined, campo: string): number {
+  if (valor === undefined || valor === null) {
+    throw new Error(`Resposta da API sem o campo ${campo}.`);
+  }
   return valor;
 }
 
-function exigirData(valor: Date | undefined, campo: string): string {
+function exigirData(valor: Date | null | undefined, campo: string): string {
   if (!(valor instanceof Date) || Number.isNaN(valor.getTime())) {
     throw new Error(`Resposta da API sem data válida em ${campo}.`);
   }
   return valor.toISOString();
 }
 
-function dataOuNulo(valor: Date | undefined, campo: string): string | null {
-  return valor === undefined ? null : exigirData(valor, campo);
+function dataOuNulo(valor: Date | null | undefined, campo: string): string | null {
+  return valor === null || valor === undefined ? null : exigirData(valor, campo);
 }
 
-function statusTarefaDe(valor: string | undefined): StatusTarefa {
+function statusTarefaDe(valor: string | null | undefined): StatusTarefa {
   if (valor === 'aberta' || valor === 'concluida') return valor;
   throw new Error('Resposta da API com status de tarefa inválido.');
 }
 
-function statusSessaoDe(valor: string | undefined): StatusSessao {
+function statusSessaoDe(valor: string | null | undefined): StatusSessao {
   if (valor === 'ativa' || valor === 'pausada' || valor === 'encerrada') return valor;
   throw new Error('Resposta da API com status de sessão inválido.');
 }
 
-function tipoIntervaloDe(valor: string | undefined): TipoIntervalo {
+function tipoIntervaloDe(valor: string | null | undefined): TipoIntervalo {
   if (valor === 'trabalho' || valor === 'pausa') return valor;
   throw new Error('Resposta da API com tipo de intervalo inválido.');
 }
@@ -167,6 +170,7 @@ function mapearSessaoFoco(resposta: SessaoFocoResposta): SessaoFoco {
     iniciadaEm: exigirData(resposta.iniciadaEm, 'sessao.iniciadaEm'),
     encerradaEm: dataOuNulo(resposta.encerradaEm, 'sessao.encerradaEm'),
     duracaoTrabalhadaMs: exigirNumero(resposta.duracaoTrabalhadaMs, 'sessao.duracaoTrabalhadaMs'),
+    recebidaEmMs: performance.now(),
     intervalos: (resposta.intervalos ?? []).map(mapearIntervalo),
     versao: exigirNumero(resposta.versao, 'sessao.versao'),
   };
@@ -187,8 +191,8 @@ function mapearHistorico(resposta: SessaoHistoricoResposta): SessaoHistorico {
 }
 
 function mapearSessaoUsuario(resposta: {
-  autenticado?: boolean | undefined;
-  usuario?: string | undefined;
+  autenticado: boolean | null | undefined;
+  usuario: string | null | undefined;
 }): SessaoUsuario {
   return {
     autenticado: resposta.autenticado === true,
@@ -234,7 +238,7 @@ export function obterSessaoAtiva(): Promise<SessaoAtiva> {
   return executar(async () => {
     const resposta = await apiFoco.ativa();
     if (resposta.ativa === true) {
-      if (resposta.sessao === undefined) {
+      if (resposta.sessao === null) {
         throw new Error('Resposta da API indicou sessão ativa sem o objeto da sessão.');
       }
       return { ativa: true, sessao: mapearSessaoFoco(resposta.sessao) };

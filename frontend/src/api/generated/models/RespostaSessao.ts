@@ -14,25 +14,27 @@
 
 import { mapValues } from '../runtime';
 /**
- * 
+ * Estado da sessão autenticada do usuário local.
  * @export
  * @interface RespostaSessao
  */
 export interface RespostaSessao {
     /**
-     * 
+     * true quando há sessão autenticada.
      */
-    autenticado?: boolean | undefined;
+    autenticado: boolean;
     /**
-     * 
+     * Nome do usuário autenticado; null quando autenticado é false.
      */
-    usuario?: string | undefined;
+    usuario: string | null;
 }
 
 /**
  * Check if a given object implements the RespostaSessao interface.
  */
 export function instanceOfRespostaSessao(value: object): value is RespostaSessao {
+    if (!('autenticado' in value) || value['autenticado'] === undefined) return false;
+    if (!('usuario' in value) || value['usuario'] === undefined) return false;
     return true;
 }
 
@@ -46,8 +48,8 @@ export function RespostaSessaoFromJSONTyped(json: any, ignoreDiscriminator: bool
     }
     return {
         
-        'autenticado': json['autenticado'] == null ? undefined : json['autenticado'],
-        'usuario': json['usuario'] == null ? undefined : json['usuario'],
+        'autenticado': json['autenticado'],
+        'usuario': json['usuario'],
     };
 }
 
