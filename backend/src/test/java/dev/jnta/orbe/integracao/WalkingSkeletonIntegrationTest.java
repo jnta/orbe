@@ -169,6 +169,46 @@ class WalkingSkeletonIntegrationTest {
                 .cookie(csrf)
                 .header("X-XSRF-TOKEN", csrf.getValue()))
         .andExpect(status().isNoContent());
+
+    assertThat(sessao.isInvalid()).isTrue();
+    mockMvc
+        .perform(get("/api/v1/tarefas").session(sessao))
+        .andExpect(status().isUnauthorized())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.status").value(401));
+  }
+
+  @Test
+  void loginBloqueiaCom429AposCincoFalhasNoAdapterHttp() throws Exception {
+    MvcResult sessaoAnonima =
+        mockMvc.perform(get("/api/v1/auth/session")).andExpect(status().isOk()).andReturn();
+    Cookie csrf = Objects.requireNonNull(sessaoAnonima.getResponse().getCookie("XSRF-TOKEN"));
+    String corpoInvalido =
+        "{\"username\":\"ataque-" + UUID.randomUUID() + "\",\"password\":\"senha-errada\"}";
+
+    for (int tentativa = 0; tentativa < 5; tentativa++) {
+      mockMvc
+          .perform(
+              post("/api/v1/auth/login")
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .cookie(csrf)
+                  .header("X-XSRF-TOKEN", csrf.getValue())
+                  .content(corpoInvalido))
+          .andExpect(status().isUnauthorized())
+          .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    mockMvc
+        .perform(
+            post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .cookie(csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
+                .content(corpoInvalido))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.status").value(429))
+        .andExpect(jsonPath("$.title").value("Muitas tentativas"));
   }
 
   @Test
@@ -272,6 +312,40 @@ class WalkingSkeletonIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.paths['/api/v1/tarefas']").exists())
         .andExpect(jsonPath("$.paths['/api/v1/foco/ativa']").exists())
-        .andExpect(jsonPath("$.paths['/api/v1/foco/historico']").exists());
+        .andExpect(jsonPath("$.paths['/api/v1/foco/historico']").exists())
+        .andExpect(
+            jsonPath(
+                    "$.paths['/api/v1/tarefas'].post.responses['400'].content['application/problem+json'].schema.$ref")
+                .value("#/components/schemas/ProblemDetails"))
+        .andExpect(
+            jsonPath(
+                    "$.paths['/api/v1/auth/login'].post.responses['429'].content['application/problem+json'].schema.$ref")
+                .value("#/components/schemas/ProblemDetails"))
+        .andExpect(
+            jsonPath("$.components.schemas.ProblemDetails.required")
+                .value(
+                    org.hamcrest.Matchers.hasItems(
+                        "type", "title", "status", "detail", "instance")))
+        .andExpect(
+            jsonPath("$.components.schemas.RespostaSessao.required")
+                .value(org.hamcrest.Matchers.hasItems("autenticado", "usuario")))
+        .andExpect(
+            jsonPath(
+                "$.components.schemas.RespostaSessao.properties.usuario.type",
+                org.hamcrest.Matchers.containsInAnyOrder("string", "null")))
+        .andExpect(
+            jsonPath("$.components.schemas.SessaoAtivaResposta.properties.sessao.oneOf[0].$ref")
+                .value("#/components/schemas/SessaoFocoResposta"))
+        .andExpect(
+            jsonPath("$.components.schemas.SessaoAtivaResposta.properties.sessao.oneOf[1].type")
+                .value("null"))
+        .andExpect(
+            jsonPath(
+                "$.components.schemas.SessaoFocoResposta.properties.encerradaEm.type",
+                org.hamcrest.Matchers.containsInAnyOrder("string", "null")))
+        .andExpect(
+            jsonPath(
+                "$.components.schemas.IntervaloResposta.properties.fimEm.type",
+                org.hamcrest.Matchers.containsInAnyOrder("string", "null")));
   }
 }
