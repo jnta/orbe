@@ -1,35 +1,29 @@
-# Agent guidance for Orbe
+# Orientação para agentes — Orbe
 
-These instructions apply throughout this repository.
+Estas instruções valem para todo o repositório. Leia antes de começar:
 
-## Project context
+1. [README.md](README.md) — estado, estrutura alvo e links.
+2. [docs/prd.md](docs/prd.md) — produto, regras de cálculo e critérios de aceite.
+3. O ADR relevante em [docs/adr/](docs/adr/) e, para tarefas de Tasks/Focus, o [plano do walking skeleton](docs/planos/walking-skeleton-tasks-focus.md).
+4. [docs/design-system/README.md](docs/design-system/README.md) antes de qualquer interface.
 
-Before starting work, read:
+## Contexto do projeto
 
-1. [README.md](README.md) for repository status, supported platforms and development commands.
-2. [docs/readme.md](docs/readme.md) for consolidated project context, the decision register, documentation status and source limitations.
+- O Orbe é um projeto pessoal de `jnta`. Não é parte da Koreto-Company e não deve ser transferido nem vinculado a ela.
+- Idioma do produto, da documentação e das decisões: **português brasileiro**.
+- A direção do Orbe 2.0 está nos ADRs `0001` (stack/arquitetura) e `0002` (verificação/gates). O código Flutter antigo (Orbe v1 / Orbit) está congelado e será removido; não o modernize sem pedido explícito.
+- Preserve os diretórios locais de agentes (`.agents/`, `.claude/`, `.cursor/`, `.windsurf/`) e o histórico do git.
 
-Read the relevant detailed documents for the task:
+## Regras de trabalho
 
-- [Product requirements](docs/prd.md)
-- [Visual system](docs/visual-system.md)
-- [Brand system](docs/brand-system.md)
-- [Design tokens](docs/design-tokens.md)
-- [Implementation guidance](docs/implementation.md)
+- Siga o ADR 0001: backend Java 25 + Spring Boot 4.2.x em monólito modular por domínio, domínio em Java puro, ports/adapters, PostgreSQL + Flyway, fronteiras verificadas por Spring Modulith/ArchUnit. Frontend Vite 8 + React 19 + TypeScript strict + TanStack Router/Query.
+- IA, provedores bancários e demais integrações externas ficam sempre atrás de portas no domínio/aplicação; o núcleo funciona sem eles.
+- Use os tokens e componentes do Design System 2.0 (`docs/design-system/`) em CSS variables. Toda tela deve ser acessível: navegação por teclado, foco visível e estado identificado por texto ou ícone além da cor.
+- Verificação faz parte da entrega (ADR 0002): estático primeiro, testes de domínio rápidos e determinísticos, jqwik nas regras de cálculo, integração enxuta com Testcontainers, PIT nos módulos críticos e Playwright + axe só nos fluxos críticos. Não escreva testes inúteis nem afrouxe checks.
+- Registre decisões e suposições: distinguir decisão confirmada, proposta e escolha em aberto. Decisão arquitetural nova vira ADR.
+- Nunca coloque credenciais, chaves ou dados pessoais reais em arquivo ou conversa. Use variáveis de ambiente e arquivos ignorados.
+- "Pronto" significa conferido: diga o que foi testado e o que não deu para testar.
 
-Keep these documents as the source of detailed context rather than duplicating them here. Inspect the current code before treating documentation about implementation status as current fact.
+## Comandos
 
-## Working principles
-
-- Preserve the privacy-first, offline, local-only direction and Flutter support for Android and Linux.
-- Follow the documented SQLite/Drift and Riverpod decisions when implementing persistence and application state.
-- Distinguish confirmed decisions from proposals, visual explorations and open questions. Do not present provisional fonts, colors, proportions or token values as approved specifications.
-- Preserve the selected Orbit direction, Portal symbol and custom lowercase `orbe` wordmark when working on branding.
-- Do not infer authorization to build application screens from the visual documentation alone; implement screens when the task requests them.
-- Inspect existing files and preserve unrelated material. Update affected documentation when the requested work changes an established decision or implementation status.
-
-## Validation
-
-For application changes, run the relevant checks documented in the root README, including `flutter analyze` and `flutter test` when appropriate. Report checks that could not be run.
-
-For documentation-only changes, verify relative links, file-name casing and consistency with the decision register. Application tests are unnecessary unless behavior or code also changes.
+Ainda não há build de aplicação. Quando o walking skeleton for implementado, os comandos ficarão documentados aqui e no README. Para mudanças só de documentação, verifique links relativos, nomes de arquivos e consistência com PRD/ADRs; não rode builds pesados.
