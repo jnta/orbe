@@ -176,6 +176,32 @@ p {
   border-color: var(--orbe-danger);
 }
 
+.orbe-field__control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.orbe-field__control input {
+  padding-right: calc(var(--orbe-target) + var(--orbe-space-12));
+}
+
+.orbe-field__toggle {
+  position: absolute;
+  right: var(--orbe-space-4);
+  top: 50%;
+  transform: translateY(-50%);
+  background: var(--orbe-canvas);
+  border-color: transparent;
+  color: var(--orbe-text);
+}
+
+.orbe-field__toggle:hover {
+  background: var(--orbe-surface);
+  border-color: var(--orbe-action);
+  color: var(--orbe-action);
+}
+
 .field-hint {
   margin: 0;
   color: var(--orbe-secondary);
