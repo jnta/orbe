@@ -1,58 +1,65 @@
-# Orbe — concise PRD
+# Orbe — PRD básico
+Versão 0.1 · 29 de dezembro de 2026 · Escopo proposto para o MVP
+Referência de produto e interface — Orbe Design System 2.0
 
-Status: product constraints are **decisions**; release sequencing and detailed behaviors below are **proposals** unless marked otherwise.
+## 1. Visão
+O Orbe é um sistema pessoal de gestão da rotina que reúne finanças, saúde e estudos. Sua promessa é tornar o invisível visível. A IA ajuda a registrar acontecimentos e destaca mudanças que o usuário pode conferir nos dados de origem.
 
-## Purpose
+O público inicial é uma pessoa que concilia trabalho, projetos, estudos e cuidados pessoais. Hoje ela precisa consultar vários aplicativos, repetir registros e reconstruir o contexto para decidir o que fazer.
 
-Give one person a coherent place to record, review and organize their life across modules, while retaining control of their data. Primary use is on Android and Linux, including long periods without connectivity. Success means useful daily operation and dependable recovery without an account or service.
+A primeira versão deve ajudá-la a responder três perguntas.
+- O que merece minha atenção hoje?
+- Quanto ainda tenho disponível depois dos compromissos financeiros?
+- Quanto do que planejei para a minha rotina consegui realizar?
 
-## Product decisions
+## 2. Jornada principal
+Ao abrir Hoje, o usuário consulta a agenda, vê uma mudança relevante e escolhe uma tarefa. Inicia uma sessão de foco, abre o material na plataforma externa e volta ao Orbe para registrar o tempo. Durante o dia, registra água ou uma despesa em poucos toques. Na revisão semanal, compara o que planejou com o que realizou e abre os registros por trás de cada descoberta.
 
-- Flutter application for Android and Linux.
-- Privacy-first, offline and local-only. No account, backend, cloud sync, analytics or remote dependency for core use.
-- SQLite persistence through Drift; Riverpod for application state and dependencies.
-- Modular workspace with rearrangeable widgets, using the Orbit Geometric OS visual direction.
-- User-controlled backup, export and import.
+## 3. Escopo funcional proposto
 
-## Proposed MVP
-
-| Capability | Requirement | Acceptance |
+| Área | Entrega inicial | Critério de aceite |
 | --- | --- | --- |
-| Local records | Create, read, update and delete records in the first approved module | Records remain correct after restart, without connectivity |
-| Workspace | Add, remove and reorder module widgets | Stable widget identity and order survive restart; removal never deletes domain records |
-| Accessible reordering | Offer explicit move actions as well as dragging | Keyboard and assistive technology can perform every reorder operation |
-| Backup | Create a consistent, versioned snapshot of all supported data and workspace preferences | Restore into a clean supported installation reproduces records and layout |
-| Export | Produce documented portable data, initially JSON; CSV may be offered per module | Export includes schema/version metadata and preserves identifiers, dates and units |
-| Import | Validate format and compatibility before changing live data | Malformed or unsupported input leaves the live database unchanged |
-| Recovery | Confirm replacement and make a recovery snapshot before destructive restore | Interrupted restore preserves the previous valid database or commits the complete new one |
+| Hoje | Agenda, próxima tarefa, indicadores e uma descoberta contextual quando houver evidência. | A descoberta abre os registros e o período da comparação. Sem histórico suficiente, a tela prioriza o próximo compromisso. |
+| Captura | Entrada global por texto e formulários rápidos. A IA separa uma frase em registros editáveis. | Uma captura com despesa, treino e tarefa gera três itens. Uma possível duplicata financeira fica pendente sem bloquear os demais. |
+| Tasks e Focus | Tarefas compartilhadas, fila do dia, Pomodoro, pausa e histórico de sessões. | Trocar de módulo mantém o relógio ativo. Pausas são descontadas. Encerrar uma sessão preserva a tarefa até o usuário concluí-la. |
+| Finanças | Contas, lançamentos manuais, importação de extrato, categorias, faturas, vencimentos, saldo projetado e autonomia da reserva. | Reimportar o mesmo extrato não duplica registros. Transferências próprias ficam fora do resultado. A compra e o pagamento da fatura não contam duas vezes como despesa. |
+| Saúde | Linha do tempo diária com água, peso, sono, caminhada e treino. | O usuário registra e desfaz um copo de água. Uma noite que cruza a meia-noite aparece uma vez, no dia em que ele acordou. |
+| Estudos | Mesa de estudos com fila, duração estimada, material externo, sessões realizadas e próxima revisão. | Abrir uma referência mantém o foco em andamento. Duas sessões de 20 minutos contam como 40 minutos estudados, sem presumir domínio do assunto. |
 
-Finances, training and habits are candidate initial modules mentioned in the repository README. Studies, goals and projects are visual/domain explorations from the Orbit proposal. None establishes a committed six-module MVP. Select the first vertical slice before implementation; each additional module needs its own compact requirements.
+### Regras de cálculo
+- Saldo após vencimentos é o saldo disponível menos as obrigações abertas até a data escolhida, antes de novas entradas.
+- Autonomia é a reserva líquida disponível dividida pelo custo essencial mensal. Sem custo positivo informado, solicitar a base. Uma simulação nunca altera os lançamentos.
+- Tempo de foco soma os intervalos efetivamente trabalhados. Tempo reservado na agenda e tempo realizado permanecem separados.
+- Dados ausentes aparecem como “Sem registro”. Zero é um valor observado.
 
-## Data ownership and privacy
+## 4. Experiência e responsabilidade da IA
+Cada área adota a estrutura adequada à tarefa. Hoje oferece uma leitura breve. Finanças usa um painel analítico com rolagem. Saúde organiza eventos, medições e sessões ao longo do dia. Estudos concentra a atenção na tarefa atual. A navegação lateral, os controles e os estados seguem o Design System 2.0.
 
-All ordinary reads and writes remain on the device. Bundle required fonts and assets. Avoid identifiers, record contents and financial/health data in logs. Ask for file access only when needed for a user-selected operation. Explain that user-selected external storage or OS-managed device backups can place a copy outside Orbe's own storage.
+A autonomia é configurável por domínio. Registros internos inequívocos, reversíveis e de baixo risco podem ser automáticos. Conflitos exigem revisão. Ações externas exigem autorização explícita. O usuário pode conferir a origem e corrigir interpretações. Cálculos usam regras reproduzíveis. A IA descreve associações sem afirmar causalidade.
 
-Local-only does not imply encrypted storage or protection from a compromised OS. Database encryption, an app lock and encrypted portable backups remain open security decisions. Until encryption exists, clearly label exported files as potentially sensitive. Do not claim medical or financial advisory functionality.
+## 5. Requisitos de qualidade
+- Priorizar uso individual em desktop e celular, em português brasileiro.
+- Permitir acesso autenticado, exportação e recuperação por backup. Validar a restauração com dados de teste.
+- Mostrar origem e última atualização das integrações. Permitir revogar o acesso e controlar o envio de dados a modelos externos.
+- Preservar registro manual e consulta ao histórico quando a IA estiver indisponível.
+- Oferecer navegação por teclado, foco visível e identificação de estados por texto ou ícone além da cor.
 
-## Import and portability contract — proposed
+## 6. Como validar o MVP
+Proposta de piloto pessoal de quatro semanas. Acompanhar os indicadores localmente.
 
-Distinguish full backup/restore from portable export/import. A full backup includes all supported application data and referenced local attachments, if attachments are introduced. A portable export is documented for independent use and may omit app-specific cache/state, with omissions stated.
+| Indicador | Meta inicial para validação |
+| --- | --- |
+| Uso recorrente | Usar o Orbe em pelo menos quatro dias por semana durante três das quatro semanas. |
+| Atrito de captura | Registrar água em até dois toques a partir de Saúde e iniciar foco em até dois toques com a tarefa selecionada. |
+| Utilidade das descobertas | Identificar ao menos uma descoberta útil por semana e registrar qual decisão ela ajudou a tomar. |
+| Integridade | Nenhuma duplicação no teste de reimportação e nenhuma perda de sessão ao trocar de módulo. |
 
-For MVP, use explicit full replacement for restore, with preview counts, compatibility checks and confirmation. Defer merge import until duplicate identity, conflict resolution and relationship handling are specified. Do not infer that copying a file between Android and Linux provides automatic sync. Promise cross-platform restore only after round-trip tests.
+## 7. Ordem de entrega sugerida
+1. Rotina diária — Hoje, captura textual, Tasks, Focus e mesa de estudos. Validar primeiro o ciclo de planejar, executar e revisar.
+2. Finanças — começar com extrato e conciliação. Validar o acesso pessoal ao Open Finance em paralelo, com Pluggy Passport como candidato.
+3. Saúde e revisão semanal — registros rápidos, tendências e descobertas com evidências suficientes.
 
-## Non-goals
+## 8. Limites e decisões pendentes
+Ficam para versões posteriores a captura por voz e imagem, a integração com dispositivos, o planejamento patrimonial avançado e a personalização de painéis. Conteúdo, aulas e tutoria permanecem externos por decisão de produto. Diagnósticos médicos e movimentação bancária estão fora do escopo.
 
-Cloud synchronization, collaboration, social features, advertising, remote AI services, platform replacement and application screen design are outside this scope. No app screens are specified by this documentation.
-
-## Quality and release gates
-
-- Core workflow works with networking unavailable and no sign-in.
-- Database migrations preserve representative old data; failed migration is recoverable.
-- Backup/restore and export/import round trips are tested on both supported platforms.
-- Text scaling, keyboard navigation, screen-reader labels and reduced motion are verified.
-- Empty, invalid, full-disk and interrupted-file-operation cases produce actionable messages without data loss.
-- Measure startup, common writes and widget reordering on representative Android/Linux hardware before setting performance budgets; no unsupported performance promise is made here.
-
-## Open product choices
-
-First module and record schema; recurrence/timezone behavior; attachments; import merge semantics; encryption and key recovery; manual versus scheduled backups; retention; supported OS versions and database size targets. Manual backup/export is the proposed initial release scope.
+A stack, a hospedagem, a sincronização offline, o provedor bancário e a experiência completa de Tasks seguem em aberto. A direção em avaliação é um servidor pessoal com acesso offline seletivo.
