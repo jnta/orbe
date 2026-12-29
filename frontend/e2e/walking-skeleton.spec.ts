@@ -54,7 +54,56 @@ test('fluxo crítico Tasks/Focus: login, tarefa, foco com pausa, troca de rota, 
   await verificarAxe(page, 'login');
 
   await page.getByLabel('Usuário').fill(usuario);
-  await page.getByLabel('Senha').fill(senha);
+  const senhaInput = page.getByLabel('Senha', { exact: true });
+  await senhaInput.fill(senha);
+  const botaoToggle = page.locator('button[aria-controls="login-senha"]');
+  await expect(botaoToggle).toHaveAttribute('type', 'button');
+  await expect(botaoToggle).toHaveAccessibleName('Mostrar senha');
+  await expect(botaoToggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(senhaInput).toHaveAttribute('type', 'password');
+  await expect(senhaInput).toHaveValue(senha);
+  const caixaToggle = await botaoToggle.boundingBox();
+  expect(caixaToggle?.width ?? 0).toBeGreaterThanOrEqual(44);
+  expect(caixaToggle?.height ?? 0).toBeGreaterThanOrEqual(44);
+  const temOverflowHorizontal = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(temOverflowHorizontal).toBe(false);
+
+  await senhaInput.focus();
+  await page.keyboard.press('Tab');
+  await expect(botaoToggle).toBeFocused();
+  const focoVisivel = await botaoToggle.evaluate((elemento) => {
+    const estilo = getComputedStyle(elemento);
+    return { estilo: estilo.outlineStyle, largura: estilo.outlineWidth };
+  });
+  expect(focoVisivel.estilo).toBe('solid');
+  expect(focoVisivel.largura).toBe('2px');
+
+  await page.keyboard.press('Enter');
+  const botaoOcultar = page.getByRole('button', { name: 'Ocultar senha' });
+  await expect(botaoOcultar).toBeVisible();
+  await expect(botaoOcultar).toHaveAttribute('aria-pressed', 'true');
+  await expect(senhaInput).toHaveAttribute('type', 'text');
+  await expect(senhaInput).toHaveValue(senha);
+  await expect(botaoOcultar).toBeFocused();
+  await expect(page).toHaveURL(/\/login$/);
+  await verificarAxe(page, 'login com senha visível');
+
+  await page.keyboard.press('Space');
+  const botaoMostrar = page.getByRole('button', { name: 'Mostrar senha' });
+  await expect(botaoMostrar).toBeFocused();
+  await expect(botaoMostrar).toHaveAttribute('aria-pressed', 'false');
+  await expect(senhaInput).toHaveAttribute('type', 'password');
+  await expect(senhaInput).toHaveValue(senha);
+  await expect(page).toHaveURL(/\/login$/);
+
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: 'Ocultar senha' })).toBeFocused();
+  await expect(senhaInput).toHaveAttribute('type', 'text');
+  await page.getByRole('button', { name: 'Ocultar senha' }).click();
+  await expect(senhaInput).toHaveAttribute('type', 'password');
+  await expect(senhaInput).toHaveValue(senha);
   await page.getByRole('button', { name: 'Entrar' }).click();
 
   await expect(page).toHaveURL(/\/$/);

@@ -6,7 +6,7 @@ Projeto pessoal de `jnta`, em português brasileiro, para uso individual em desk
 
 ## Estado atual
 
-**Walking skeleton Tasks/Focus implementado (v0.1).** O recorte entrega o caminho completo UI → API → PostgreSQL → UI: login local por sessão em cookie, criar/ver/concluir tarefa, iniciar/pausar/retomar/encerrar foco, histórico de sessões com duração trabalhada, troca de rota sem perder o relógio e restauração da sessão ativa no reload.
+**Walking skeleton Tasks/Focus implementado (v0.1).** O recorte entrega o caminho completo UI → API → PostgreSQL → UI: login local por sessão em cookie (com botão acessível de mostrar/ocultar senha), criar/ver/concluir tarefa, iniciar/pausar/retomar/encerrar foco, histórico de sessões com duração trabalhada, troca de rota sem perder o relógio e restauração da sessão ativa no reload.
 
 O scaffold Flutter antigo (Orbe v1 / Orbit) foi removido. Os documentos antigos seguem em [docs/legacy-orbit/](docs/legacy-orbit/README.md) apenas como histórico.
 
@@ -70,6 +70,7 @@ Abra `http://localhost:5173`, entre com o usuário/senha definidos no passo 1 e 
 
 - Sessão de servidor em cookie `JSESSIONID` `HttpOnly`, `SameSite=Lax` e `Secure` por padrão (`ORBE_COOKIE_SECURE=false` só para HTTP local).
 - CSRF ativo em todas as mutações: `GET /api/v1/auth/session` emite o cookie `XSRF-TOKEN`; o cliente envia `X-XSRF-TOKEN` nos POSTs. `POST /api/v1/auth/login` recebe JSON `{username, password}` e `POST /api/v1/auth/logout` encerra a sessão.
+- No login, o campo Senha tem botão `type="button"` de mostrar/ocultar (ícones de olho do DS 2.0, alvo ≥44px, foco visível, `aria-label` alternando “Mostrar senha”/“Ocultar senha” e `aria-pressed`), operável por clique e teclado sem perder valor nem foco.
 - Senha com Argon2id; limite de tentativas de login em memória (5 falhas em 5 na janela bloqueiam por 1 minuto, retorno 429 com Problem Details). O limitador normaliza a chave (caixa/trim/tamanho), expira entradas antigas e tem teto de 1.024 chaves, para não crescer sem limite com nomes enviados pelo cliente.
 - Rotas de dados sem sessão retornam 401 com Problem Details (RFC 9457). Erros de domínio/validação/rota seguem o mesmo formato (`type`, `title`, `status`, `detail`, `instance`, além de `erros` em validação de campos).
 
@@ -124,16 +125,16 @@ Medição em 29/12/2026, máquina de desenvolvimento de 16 threads (i7-1260P, 15
 
 | Etapa | Comando | Tempo real |
 | --- | --- | --- |
-| Check local | `make check` | 7,31 s |
+| Check local | `make check` | 8,30 s |
 | Check frontend | `cd frontend && npm run check` | 6,47 s |
 | Integração Testcontainers | `cd backend && ./gradlew integrationTest --rerun-tasks` | 22,96 s |
 | Build produção | `make build` | 3,35 s |
-| E2E Playwright + axe (2 viewports) | `make e2e` | 28,33 s |
-| Gate de PR completo (aquecido) | `make gate-pr` | 38,03 s |
-| Gate de PR do zero | `make clean && make gate-pr` | 64,53 s |
+| E2E Playwright + axe (2 viewports) | `make e2e` | 30,49 s |
+| Gate de PR completo (aquecido) | `make gate-pr` | 47,24 s |
+| Gate de PR do zero | `make clean && make gate-pr` | 79,63 s |
 | Gate profundo (PIT) | `make mutation` | 14,74 s |
 
-O gate local fica bem abaixo do alvo de ~90 s e o gate de PR completo abaixo do alvo de ~8–10 min. Contagens atuais: 53 testes rápidos de backend, 9 testes de integração, 8 testes Vitest no frontend (2 arquivos) e 2 execuções e2e (1440×900 e 390×844) com axe sem violações. PIT em `tasks.domain`: 116 de 127 mutantes mortos (**91,3%**, 158/158 linhas cobertas, threshold 85%); os 11 sobreviventes ficam em guardas defensivas de nulo/validação sem alterar as regras de cálculo cobertas pelas propriedades.
+O gate local fica bem abaixo do alvo de ~90 s e o gate de PR completo abaixo do alvo de ~8–10 min. Contagens atuais: 53 testes rápidos de backend, 9 testes de integração, 10 testes Vitest no frontend (3 arquivos) e 2 execuções e2e (1440×900 e 390×844) com axe sem violações. PIT em `tasks.domain`: 116 de 127 mutantes mortos (**91,3%**, 158/158 linhas cobertas, threshold 85%); os 11 sobreviventes ficam em guardas defensivas de nulo/validação sem alterar as regras de cálculo cobertas pelas propriedades.
 
 Limitações conhecidas deste recorte: sessão e limite de tentativas vivem em memória (um processo; limitador com TTL e teto de chaves); o PWA cobre shell/assets e não implementa dados offline/outbox; o e2e local exige Docker no host; não há testes contra provedores externos (nenhum foi integrado).
 

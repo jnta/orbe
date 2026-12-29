@@ -4,12 +4,19 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { entrar } from '../../api/cliente';
 import { chaves } from '../../app/consultas';
 import { mensagemDeErro } from '../../app/foco/duracao';
-import { Alerta, Botao, MarcaOrbe } from '../../design-system/componentes';
+import {
+  Alerta,
+  Botao,
+  IconeOlhoAberto,
+  IconeOlhoFechado,
+  MarcaOrbe,
+} from '../../design-system/componentes';
 
 export function LoginPage() {
   const cliente = useQueryClient();
   const [usuario, setUsuario] = useState('');
   const [senha, setSenha] = useState('');
+  const [mostrarSenha, setMostrarSenha] = useState(false);
   const [erroValidacao, setErroValidacao] = useState<string | null>(null);
 
   const login = useMutation({
@@ -61,17 +68,29 @@ export function LoginPage() {
           </div>
           <div className="orbe-field">
             <label htmlFor="login-senha">Senha</label>
-            <input
-              id="login-senha"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              value={senha}
-              onChange={(evento) => setSenha(evento.target.value)}
-              aria-invalid={erro !== null}
-              aria-describedby={erro !== null ? 'erro-login' : undefined}
-              required
-            />
+            <div className="orbe-field__control">
+              <input
+                id="login-senha"
+                name="password"
+                type={mostrarSenha ? 'text' : 'password'}
+                autoComplete="current-password"
+                value={senha}
+                onChange={(evento) => setSenha(evento.target.value)}
+                aria-invalid={erro !== null}
+                aria-describedby={erro !== null ? 'erro-login' : undefined}
+                required
+              />
+              <button
+                type="button"
+                className="orbe-icon-button orbe-field__toggle"
+                onClick={() => setMostrarSenha((visivel) => !visivel)}
+                aria-label={mostrarSenha ? 'Ocultar senha' : 'Mostrar senha'}
+                aria-pressed={mostrarSenha}
+                aria-controls="login-senha"
+              >
+                {mostrarSenha ? <IconeOlhoFechado /> : <IconeOlhoAberto />}
+              </button>
+            </div>
           </div>
           {erro !== null ? <Alerta id="erro-login">{erro}</Alerta> : null}
           <Botao type="submit" disabled={login.isPending}>
