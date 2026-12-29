@@ -70,8 +70,8 @@ Abra `http://localhost:5173`, entre com o usuário/senha definidos no passo 1 e 
 
 - Sessão de servidor em cookie `JSESSIONID` `HttpOnly`, `SameSite=Lax` e `Secure` por padrão (`ORBE_COOKIE_SECURE=false` só para HTTP local).
 - CSRF ativo em todas as mutações: `GET /api/v1/auth/session` emite o cookie `XSRF-TOKEN`; o cliente envia `X-XSRF-TOKEN` nos POSTs. `POST /api/v1/auth/login` recebe JSON `{username, password}` e `POST /api/v1/auth/logout` encerra a sessão.
-- Senha com Argon2id; limite de tentativas de login em memória (5 falhas em 5 na janela bloqueiam por 1 minuto, retorno 429 com Problem Details).
-- Rotas de dados sem sessão retornam 401 com Problem Details (RFC 9457). Erros de domínio/validação/rota seguem o mesmo formato (`type`, `title`, `status`, `detail`, `instance`).
+- Senha com Argon2id; limite de tentativas de login em memória (5 falhas em 5 na janela bloqueiam por 1 minuto, retorno 429 com Problem Details). O limitador normaliza a chave (caixa/trim/tamanho), expira entradas antigas e tem teto de 1.024 chaves, para não crescer sem limite com nomes enviados pelo cliente.
+- Rotas de dados sem sessão retornam 401 com Problem Details (RFC 9457). Erros de domínio/validação/rota seguem o mesmo formato (`type`, `title`, `status`, `detail`, `instance`, além de `erros` em validação de campos).
 
 ### API e OpenAPI
 
@@ -91,11 +91,17 @@ Rotas versionadas em `/api/v1`:
 | POST | `/api/v1/foco/{id}/encerrar` | Encerra (idempotente; não conclui a tarefa) |
 | GET | `/api/v1/foco/historico` | Sessões encerradas com duração trabalhada |
 
-O contrato gerado pelo backend fica em [frontend/openapi/orbe-v1.json](frontend/openapi/orbe-v1.json) e o cliente em `frontend/src/api/generated/`. Para regenerar (sobe PostgreSQL descartável em Docker e o backend temporariamente):
+O contrato OpenAPI 3.1 gerado pelo backend fica em [frontend/openapi/orbe-v1.json](frontend/openapi/orbe-v1.json) e o cliente em `frontend/src/api/generated/`. O contrato documenta as respostas de erro `ProblemDetails` (400/401/403/404/409/429 conforme a rota) e os campos obrigatórios/anuláveis (ex.: `RespostaSessao.usuario`, `SessaoAtivaResposta.sessao`, `SessaoFocoResposta.encerradaEm`, `IntervaloResposta.fimEm`). Para regenerar (sobe PostgreSQL descartável em Docker e o backend temporariamente):
 
 ```bash
 make openapi   # scripts/export-openapi.sh + npm run api:generate
 ```
+
+A exportação grava em arquivo temporário e só substitui o contrato versionado após `/v3/api-docs` responder HTTP 200; a geração do cliente acontece em diretório temporário vazio e substitui `src/api/generated/` por inteiro, evitando arquivos órfãos.
+
+### Relógio de foco no cliente
+
+A regra de duração continua exclusivamente no backend, calculada a partir dos intervalos persistidos. O frontend exibe `duracaoTrabalhadaMs` devolvido pelo servidor como base e, somente enquanto a sessão está `ativa`, soma o delta monotônico de apresentação desde a resposta usando `performance.now()` (imune a relógio de parede atrasado/adiantado). Sessão `pausada` não avança; no reload a base vem de nova resposta do servidor. O cliente não recalcula intervalos nem pausas.
 
 ## Verificação e gates
 
@@ -104,9 +110,9 @@ Estratégia completa no [ADR 0002](docs/adr/0002-verificacao-gates.md). Comandos
 | Comando | O que roda |
 | --- | --- |
 | `make check` | Backend: compilação com Error Prone + NullAway, Spotless, ArchUnit, Spring Modulith `verify`, domínio JUnit 5 + AssertJ + jqwik. Frontend: `tsc --noEmit` strict, ESLint, Prettier, Knip, dependency-cruiser, Vitest. |
-| `make integration` | Testcontainers PostgreSQL real: migrações Flyway, adapters JDBC, casos de uso, duração com pausa, idempotência de iniciar/encerrar, auth/CSRF/401, OpenAPI. |
+| `make integration` | Testcontainers PostgreSQL real: migrações Flyway, adapters JDBC, casos de uso, duração com pausa, idempotência de iniciar/encerrar, auth/CSRF/401, 401 após logout, 429 do rate limit, OpenAPI. |
 | `make build` | `bootJar` + build de produção do frontend (Vite). |
-| `make e2e` | Build + Playwright + axe no fluxo crítico (login → criar tarefa → iniciar → pausar → retomar → trocar rota → reload → encerrar → reload → histórico/concluir), em 1440×900 e 390×844, com backend real e PostgreSQL descartável. |
+| `make e2e` | Build + Playwright + axe no fluxo crítico (login → criar tarefa → iniciar → pausar → retomar → trocar rota → reload com timer restaurado/avançando → encerrar → reload → histórico/concluir), em 1440×900 e 390×844, com backend real e PostgreSQL descartável. |
 | `make gate-pr` | `check` + `integration` + `e2e`. |
 | `make mutation` | PIT em `dev.jnta.orbe.tasks.domain` (gate profundo; threshold 85%). |
 
@@ -118,18 +124,18 @@ Medição em 29/12/2026, máquina de desenvolvimento de 16 threads (i7-1260P, 15
 
 | Etapa | Comando | Tempo real |
 | --- | --- | --- |
-| Check local | `make check` | 8,17 s |
-| Check backend | `cd backend && ./gradlew check` | 3,62 s |
-| Check frontend | `cd frontend && npm run check` | 7,37 s |
-| Integração Testcontainers | `make integration` | 13,62 s |
-| Build produção | `make build` | 3,47 s |
-| E2E Playwright + axe (2 viewports) | `make e2e` | 27,54 s |
-| Gate de PR completo | `make gate-pr` | 37,06 s |
-| Gate profundo (PIT) | `make mutation` | 15,12 s |
+| Check local | `make check` | 7,31 s |
+| Check frontend | `cd frontend && npm run check` | 6,47 s |
+| Integração Testcontainers | `cd backend && ./gradlew integrationTest --rerun-tasks` | 22,96 s |
+| Build produção | `make build` | 3,35 s |
+| E2E Playwright + axe (2 viewports) | `make e2e` | 28,33 s |
+| Gate de PR completo (aquecido) | `make gate-pr` | 38,03 s |
+| Gate de PR do zero | `make clean && make gate-pr` | 64,53 s |
+| Gate profundo (PIT) | `make mutation` | 14,74 s |
 
-O gate local fica bem abaixo do alvo de ~90 s e o gate de PR completo abaixo do alvo de ~8–10 min. PIT em `tasks.domain`: 116 de 127 mutantes mortos (**91,3%**, 158/158 linhas cobertas, threshold 85%); os 11 sobreviventes ficam em guardas defensivas de nulo/validação sem alterar as regras de cálculo cobertas pelas propriedades.
+O gate local fica bem abaixo do alvo de ~90 s e o gate de PR completo abaixo do alvo de ~8–10 min. Contagens atuais: 53 testes rápidos de backend, 9 testes de integração, 8 testes Vitest no frontend (2 arquivos) e 2 execuções e2e (1440×900 e 390×844) com axe sem violações. PIT em `tasks.domain`: 116 de 127 mutantes mortos (**91,3%**, 158/158 linhas cobertas, threshold 85%); os 11 sobreviventes ficam em guardas defensivas de nulo/validação sem alterar as regras de cálculo cobertas pelas propriedades.
 
-Limitações conhecidas deste recorte: sessão e limite de tentativas vivem em memória (um processo); o PWA cobre shell/assets e não implementa dados offline/outbox; o e2e local exige Docker no host; não há testes contra provedores externos (nenhum foi integrado).
+Limitações conhecidas deste recorte: sessão e limite de tentativas vivem em memória (um processo; limitador com TTL e teto de chaves); o PWA cobre shell/assets e não implementa dados offline/outbox; o e2e local exige Docker no host; não há testes contra provedores externos (nenhum foi integrado).
 
 ## Documentação
 
