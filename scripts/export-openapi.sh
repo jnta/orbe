@@ -11,6 +11,8 @@ SEED_PASSWORD="$(openssl rand -hex 16)"
 BACKEND_PORT="${ORBE_OPENAPI_PORT:-18080}"
 PG_PORT="${ORBE_OPENAPI_PG_PORT:-55434}"
 LOG="/tmp/opencode/orbe-openapi-backend-$$.log"
+mkdir -p /tmp/opencode
+TMP_SAIDA="$(mktemp /tmp/opencode/orbe-openapi-XXXXXX.json)"
 
 cleanup() {
   if [[ -n "${BACKEND_PID:-}" ]]; then
@@ -18,6 +20,7 @@ cleanup() {
     wait "$BACKEND_PID" >/dev/null 2>&1 || true
   fi
   docker rm -f "$PG_NAME" >/dev/null 2>&1 || true
+  rm -f "$TMP_SAIDA"
 }
 trap cleanup EXIT
 
@@ -48,8 +51,11 @@ ORBE_COOKIE_SECURE=false \
 BACKEND_PID=$!
 
 SAIDA="$ROOT/frontend/openapi/orbe-v1.json"
+OK=0
 for _ in $(seq 1 90); do
-  if curl -fsS "http://localhost:$BACKEND_PORT/v3/api-docs" -o "$SAIDA"; then
+  CODIGO="$(curl -sS -o "$TMP_SAIDA" -w '%{http_code}' --max-time 5 "http://localhost:$BACKEND_PORT/v3/api-docs" 2>/dev/null || true)"
+  if [[ "$CODIGO" == "200" && -s "$TMP_SAIDA" ]]; then
+    OK=1
     break
   fi
   if ! kill -0 "$BACKEND_PID" >/dev/null 2>&1; then
@@ -59,9 +65,14 @@ for _ in $(seq 1 90); do
   fi
   sleep 1
 done
-test -s "$SAIDA" || { echo "OpenAPI vazio; log: $LOG" >&2; exit 1; }
+if [[ "$OK" != "1" ]]; then
+  echo "tempo esgotado aguardando /v3/api-docs responder HTTP 200; log:" >&2
+  tail -80 "$LOG" >&2 || true
+  exit 1
+fi
+
 # Remove o servidor de desenvolvimento (porta local) para o contrato ficar relativo à origem do app.
-python3 - "$SAIDA" <<'PY'
+python3 - "$TMP_SAIDA" <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -71,4 +82,5 @@ dados = json.loads(caminho.read_text(encoding="utf-8"))
 dados.pop("servers", None)
 caminho.write_text(json.dumps(dados, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 PY
+mv "$TMP_SAIDA" "$SAIDA"
 echo "OpenAPI exportado: $SAIDA"

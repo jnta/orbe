@@ -19,7 +19,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run knip && npm run depcruise && npm run test",
-    "api:generate": "openapi-generator-cli generate -i openapi/orbe-v1.json -g typescript-fetch -o src/api/generated --additional-properties=typescriptThreePlus=true,supportsES6=true,useSingleRequestParameter=true,modelPropertyNaming=original,enumPropertyNaming=original,stringEnums=true,withSeparateModelsAndApi=true,apiPackage=apis,modelPackage=models && rm -rf src/api/generated/docs src/api/generated/.openapi-generator src/api/generated/.openapi-generator-ignore",
+    "api:generate": "node ../scripts/generate-api.mjs",
     "e2e": "node ../scripts/e2e.mjs",
     "e2e:list": "playwright test --list"
   },

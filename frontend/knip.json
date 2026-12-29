@@ -1,5 +1,6 @@
 {
   "entry": ["src/main.tsx", "e2e/**/*.spec.ts"],
   "project": ["src/**/*.{ts,tsx}", "e2e/**/*.ts", "tests/**/*.{ts,tsx}"],
-  "ignore": ["src/api/generated/**"]
+  "ignore": ["src/api/generated/**"],
+  "ignoreDependencies": ["@openapitools/openapi-generator-cli"]
 }
