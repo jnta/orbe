@@ -6,7 +6,7 @@ Projeto pessoal de `jnta`, em português brasileiro, para uso individual em desk
 
 ## Estado atual
 
-**Walking skeleton Tasks/Focus implementado (v0.1).** O recorte entrega o caminho completo UI → API → PostgreSQL → UI: login local por sessão em cookie (com botão acessível de mostrar/ocultar senha), criar/ver/concluir tarefa, iniciar/pausar/retomar/encerrar foco, histórico de sessões com duração trabalhada, troca de rota sem perder o relógio e restauração da sessão ativa no reload.
+**Walking skeleton Tasks/Focus implementado e validado por Jonata em 29/12/2026 (v0.1).** O recorte entrega o caminho completo UI → API → PostgreSQL → UI: login local por sessão em cookie (com botão acessível de mostrar/ocultar senha), criar/ver/concluir tarefa, iniciar/pausar/retomar/encerrar foco, histórico de sessões com duração trabalhada, troca de rota sem perder o relógio e restauração da sessão ativa no reload.
 
 O scaffold Flutter antigo (Orbe v1 / Orbit) foi removido. Os documentos antigos seguem em [docs/legacy-orbit/](docs/legacy-orbit/README.md) apenas como histórico.
 
@@ -24,6 +24,10 @@ orbe/
 ```
 
 Backend em módulos Spring Modulith (`dev.jnta.orbe.shared`, `identity`, `tasks`) com ports/adapters, domínio em Java puro, PostgreSQL + Flyway (migrações `db/migration`), Error Prone + NullAway, Spotless, ArchUnit/Modulith, JUnit 5 + AssertJ + jqwik, Testcontainers e PIT. Frontend com tokens do Design System 2.0 (`frontend/src/design-system/tokens.css`), cliente gerado do OpenAPI em `frontend/src/api/generated/` (não editar à mão) e shell PWA mínimo (`manifest.webmanifest` + service worker apenas para assets shell).
+
+## Fluxo de UI/UX e frontend
+
+Todo trabalho de interface — design (Orbe · Vitrine), implementação (Orbe · Obra) e review/QA visual (Orbe · Prova) — deve carregar e usar a skill **`taste-impeccable`** antes de propor, implementar ou validar tela, além de seguir o [Design System 2.0](docs/design-system/README.md) e a acessibilidade (teclado, foco visível, alvos ≥44px, estado por texto/ícone além da cor). O template de issue do fluxo está em [.github/ISSUE_TEMPLATE/fluxo-orbe.md](.github/ISSUE_TEMPLATE/fluxo-orbe.md).
 
 ## Como rodar localmente
 

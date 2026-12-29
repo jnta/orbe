@@ -18,7 +18,7 @@ Estas instruções valem para todo o repositório. Leia antes de começar:
 
 - Siga o ADR 0001: backend Java 25 + Spring Boot 4.2.x em monólito modular por domínio, domínio em Java puro, ports/adapters, PostgreSQL + Flyway, fronteiras verificadas por Spring Modulith/ArchUnit. Frontend Vite 8 + React 19 + TypeScript strict + TanStack Router/Query.
 - IA, provedores bancários e demais integrações externas ficam sempre atrás de portas no domínio/aplicação; o núcleo funciona sem eles.
-- Use os tokens e componentes do Design System 2.0 (`docs/design-system/`) em CSS variables. Toda tela deve ser acessível: navegação por teclado, foco visível e estado identificado por texto ou ícone além da cor.
+- **UI/UX/frontend:** todo trabalho de interface — design (Orbe · Vitrine), implementação (Orbe · Obra) e review/QA visual (Orbe · Prova) — deve carregar e usar a skill `taste-impeccable` antes de propor, implementar ou validar tela, além de seguir o Design System 2.0 (`docs/design-system/`) e a acessibilidade. Use os tokens e componentes do Design System 2.0 em CSS variables; toda tela deve ser acessível: navegação por teclado, foco visível, alvos ≥44px e estado identificado por texto ou ícone além da cor.
 - Verificação faz parte da entrega (ADR 0002): estático primeiro, testes de domínio rápidos e determinísticos, jqwik nas regras de cálculo, integração enxuta com Testcontainers, PIT nos módulos críticos e Playwright + axe só nos fluxos críticos. Não escreva testes inúteis nem afrouxe checks.
 - Registre decisões e suposições: distinguir decisão confirmada, proposta e escolha em aberto. Decisão arquitetural nova vira ADR.
 - Nunca coloque credenciais, chaves ou dados pessoais reais em arquivo ou conversa. Use variáveis de ambiente e arquivos ignorados.

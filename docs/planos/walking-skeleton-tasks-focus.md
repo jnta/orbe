@@ -1,6 +1,6 @@
 # Plano — Walking skeleton Tasks/Focus
 
-- **Status:** implementado em branch/worktree isolada (`feat/walking-skeleton-tasks-focus`); aguardando revisão independente e PR
+- **Status:** concluído, homologado e aceito por Jonata em 29/12/2026 (“já validei”); PR #3 mergeado em `main` (`c55e4d1`) e ajuste UI do login (issue #4, PR #5) mergeado em `e30c31f`
 - **Data:** 29/12/2026
 - **Base:** [PRD 0.1](../prd.md), [ADR 0001](../adr/0001-stack-arquitetura.md), [ADR 0002](../adr/0002-verificacao-gates.md)
 
