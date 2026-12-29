@@ -29,4 +29,4 @@ Referência visual e de tokens do Orbe 2.0. O guia completo está em [Orbe-Desig
 
 ## Escopo e status
 
-O kit é uma referência de design, sem integrações reais. Dimensões e densidades são propostas para validação com o produto; o capítulo 10 do HTML diferencia decisões, hipóteses e escolhas em aberto. A experiência específica de Tasks, a tecnologia de implementação e o grau de personalização dos painéis seguem em discussão no produto.
+O kit é uma referência de design, sem integrações reais. Dimensões e densidades são propostas para validação com o produto; o capítulo 10 do HTML diferencia decisões, hipóteses e escolhas em aberto. A stack e a arquitetura estão definidas no [ADR 0001](../adr/0001-stack-arquitetura.md) (incluindo a fonte Inter 400/700); a experiência específica de Tasks, o grau de personalização dos painéis e as políticas finas de sincronização offline seguem em discussão no produto.

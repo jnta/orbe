@@ -62,4 +62,4 @@ Proposta de piloto pessoal de quatro semanas. Acompanhar os indicadores localmen
 ## 8. Limites e decisões pendentes
 Ficam para versões posteriores a captura por voz e imagem, a integração com dispositivos, o planejamento patrimonial avançado e a personalização de painéis. Conteúdo, aulas e tutoria permanecem externos por decisão de produto. Diagnósticos médicos e movimentação bancária estão fora do escopo.
 
-A stack, a hospedagem, a sincronização offline, o provedor bancário e a experiência completa de Tasks seguem em aberto. A direção em avaliação é um servidor pessoal com acesso offline seletivo.
+A stack e a arquitetura estão definidas no [ADR 0001](adr/0001-stack-arquitetura.md): servidor pessoal sob controle do usuário, backend Java 25 + Spring Boot 4.2.x em monólito modular com PostgreSQL/Flyway e frontend Vite 8 + React 19 + TypeScript strict em PWA com offline seletivo. Seguem em aberto a hospedagem/implantação, o provedor bancário, a política de backup criptografado, o grau exato de offline por módulo e a experiência completa de Tasks.

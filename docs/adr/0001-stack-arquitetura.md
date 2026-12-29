@@ -111,6 +111,6 @@ Cada módulo de backend é um pacote de primeiro nível sob `dev.jnta.orbe` e é
 
 - Hospedagem do servidor pessoal e implantação (container única + PostgreSQL gerenciado/local).
 - Provedor bancário definitivo e aprovação de acesso ao Open Finance.
-- Mecanismo inicial de login (senha local vs. passkey) e política de backup criptografado.
+- Política de backup criptografado e recuperação (o login inicial é por senha local provisionada, conforme a seção 4).
 - Escopo exato de cada módulo coberto por offline e regra fina de conflitos.
 - Detalhamento completo de Tasks (Pomodoro configurável, fila do dia) e personalização de painéis.

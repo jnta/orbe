@@ -76,6 +76,6 @@ Provar o caminho completo de ponta a ponta no menor recorte útil: **criar uma t
 ## Riscos e pontos de atenção
 
 - **Orçamento do gate:** se integração/e2e estourar tempo, mover E2E ampliado para o gate profundo mantendo o fluxo crítico no PR.
-- **Auth mínimo:** decidir cedo se o login local usa senha provisionada; não deixar autenticação para depois do primeiro e2e.
+- **Auth mínimo:** o login local usa senha provisionada por configuração/seed com sessão de servidor, conforme o ADR 0001; não deixar autenticação para depois do primeiro e2e e nunca versionar credenciais.
 - **Relógio:** usar `Clock` injetado e calcular a partir de intervalos persistidos; nunca confiar em contador em memória.
 - **Escopo:** o recorte só está pronto quando o caminho completo UI → API → Postgres → UI passa; módulos extras devem esperar.
