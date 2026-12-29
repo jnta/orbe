@@ -30,3 +30,5 @@ Referência visual e de tokens do Orbe 2.0. O guia completo está em [Orbe-Desig
 ## Escopo e status
 
 O kit é uma referência de design, sem integrações reais. Dimensões e densidades são propostas para validação com o produto; o capítulo 10 do HTML diferencia decisões, hipóteses e escolhas em aberto. A stack e a arquitetura estão definidas no [ADR 0001](../adr/0001-stack-arquitetura.md) (incluindo a fonte Inter 400/700); a experiência específica de Tasks, o grau de personalização dos painéis e as políticas finas de sincronização offline seguem em discussão no produto.
+
+Todo trabalho de UI/UX/frontend — design (Orbe · Vitrine), implementação (Orbe · Obra) e review/QA visual (Orbe · Prova) — deve carregar e usar a skill **`taste-impeccable`** antes de propor, implementar ou validar tela, além de seguir este Design System 2.0 (tokens `--orbe-*`) e a acessibilidade.
