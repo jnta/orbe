@@ -2,7 +2,7 @@
 /* eslint-disable */
 /**
  * Orbe API
- * Contrato público do Orbe (walking skeleton Tasks/Focus). Sessão em cookie HttpOnly; mutações exigem token CSRF no cabeçalho X-XSRF-TOKEN.
+ * Contrato público do Orbe (walking skeleton Tasks/Focus + Hoje). Sessão em cookie HttpOnly; mutações exigem token CSRF no cabeçalho X-XSRF-TOKEN.
  *
  * The version of the OpenAPI document: v1
  * 

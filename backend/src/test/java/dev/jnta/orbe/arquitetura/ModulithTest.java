@@ -14,6 +14,6 @@ class ModulithTest {
 
     modulos.verify();
     assertThat(modulos.stream().map(module -> module.getDisplayName()).toList())
-        .contains("Identity", "Tasks", "Shared");
+        .contains("Identity", "Tasks", "Today", "Shared");
   }
 }

@@ -51,4 +51,25 @@ class ArquiteturaTest {
           .should()
           .dependOnClassesThat()
           .resideInAPackage("..adapter.out..");
+
+  @ArchTest
+  static final ArchRule todaySoUsaApiPublicaDeTasks =
+      noClasses()
+          .that()
+          .resideInAPackage("dev.jnta.orbe.today..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "dev.jnta.orbe.tasks.application..",
+              "dev.jnta.orbe.tasks.domain..",
+              "dev.jnta.orbe.tasks.adapter..");
+
+  @ArchTest
+  static final ArchRule tasksNaoDependeDeToday =
+      noClasses()
+          .that()
+          .resideInAPackage("dev.jnta.orbe.tasks..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("dev.jnta.orbe.today..");
 }

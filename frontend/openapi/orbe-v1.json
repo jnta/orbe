@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Orbe API",
-    "description": "Contrato público do Orbe (walking skeleton Tasks/Focus). Sessão em cookie HttpOnly; mutações exigem token CSRF no cabeçalho X-XSRF-TOKEN.",
+    "description": "Contrato público do Orbe (walking skeleton Tasks/Focus + Hoje). Sessão em cookie HttpOnly; mutações exigem token CSRF no cabeçalho X-XSRF-TOKEN.",
     "version": "v1"
   },
   "paths": {
@@ -190,6 +190,72 @@
           },
           "409": {
             "description": "Há foco aberto nesta tarefa ou conflito de versão",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/hoje/compromissos": {
+      "post": {
+        "tags": [
+          "Hoje"
+        ],
+        "summary": "Cria um compromisso no dia local de hoje",
+        "operationId": "criarCompromisso",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriarCompromissoRequisicao"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Compromisso criado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompromissoResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Título/horários inválidos ou fim não posterior ao início",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -650,6 +716,52 @@
         "security": []
       }
     },
+    "/api/v1/hoje": {
+      "get": {
+        "tags": [
+          "Hoje"
+        ],
+        "summary": "Leitura do dia: agenda, próximo compromisso, próxima tarefa, indicadores e descoberta",
+        "operationId": "lerHoje",
+        "responses": {
+          "200": {
+            "description": "Leitura agregada do dia local",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HojeResposta"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/foco/historico": {
       "get": {
         "tags": [
@@ -765,6 +877,76 @@
           }
         },
         "security": []
+      }
+    },
+    "/api/v1/hoje/compromissos/{id}": {
+      "delete": {
+        "tags": [
+          "Hoje"
+        ],
+        "summary": "Remove um compromisso pelo id",
+        "operationId": "removerCompromisso",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Compromisso removido"
+          },
+          "400": {
+            "description": "Id de compromisso com formato inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Compromisso não encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       }
     }
   },
@@ -889,6 +1071,84 @@
           "status",
           "title",
           "type"
+        ]
+      },
+      "CriarCompromissoRequisicao": {
+        "type": "object",
+        "description": "Dados para criar um compromisso no dia local de hoje.",
+        "properties": {
+          "titulo": {
+            "type": "string",
+            "description": "Título obrigatório, até 120 caracteres.",
+            "example": "Consulta de rotina",
+            "maxLength": 120,
+            "minLength": 0
+          },
+          "inicio": {
+            "type": "string",
+            "description": "Horário de início no formato HH:mm.",
+            "example": "14:00",
+            "minLength": 1,
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "fim": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Horário de fim opcional, HH:mm, estritamente posterior ao início.",
+            "example": "15:30",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          }
+        },
+        "required": [
+          "inicio",
+          "titulo"
+        ]
+      },
+      "CompromissoResposta": {
+        "type": "object",
+        "description": "Compromisso da agenda de um dia local.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "dia": {
+            "type": "string",
+            "format": "date",
+            "description": "Dia local do compromisso (fuso do servidor configurado)."
+          },
+          "inicio": {
+            "type": "string",
+            "description": "Horário de início no formato HH:mm.",
+            "example": "14:00",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "fim": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Horário de fim HH:mm; null quando não informado (fora do tempo reservado).",
+            "example": "15:30",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "criadoEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "criadoEm",
+          "dia",
+          "fim",
+          "id",
+          "inicio",
+          "titulo"
         ]
       },
       "IntervaloResposta": {
@@ -1044,6 +1304,235 @@
         "required": [
           "autenticado",
           "usuario"
+        ]
+      },
+      "DescobertaResposta": {
+        "type": "object",
+        "description": "Descoberta contextual com evidência mínima: >= 4 dias com registro em cada janela de 7 dias completos e totais arredondados ao minuto diferentes.",
+        "properties": {
+          "periodoInicio": {
+            "type": "string",
+            "format": "date",
+            "description": "Início da janela recente de 7 dias completos terminando ontem."
+          },
+          "periodoFim": {
+            "type": "string",
+            "format": "date",
+            "description": "Fim da janela recente."
+          },
+          "comparacaoInicio": {
+            "type": "string",
+            "format": "date",
+            "description": "Início da janela de comparação."
+          },
+          "comparacaoFim": {
+            "type": "string",
+            "format": "date",
+            "description": "Fim da janela de comparação."
+          },
+          "totalPeriodoMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalComparacaoMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "diasComRegistroPeriodo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "diasComRegistroComparacao": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "registros": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegistroDescobertaResposta"
+            }
+          }
+        },
+        "required": [
+          "comparacaoFim",
+          "comparacaoInicio",
+          "diasComRegistroComparacao",
+          "diasComRegistroPeriodo",
+          "periodoFim",
+          "periodoInicio",
+          "registros",
+          "totalComparacaoMs",
+          "totalPeriodoMs"
+        ]
+      },
+      "HojeResposta": {
+        "type": "object",
+        "description": "Leitura agregada do dia: agenda, próximo compromisso, próxima tarefa e indicadores.",
+        "properties": {
+          "dia": {
+            "type": "string",
+            "format": "date",
+            "description": "Dia local (fuso do servidor)."
+          },
+          "geradoEm": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Instante de geração da leitura."
+          },
+          "compromissos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompromissoResposta"
+            }
+          },
+          "proximoCompromisso": {
+            "description": "Próximo compromisso ou null se não houver restante hoje.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProximoCompromissoResposta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proximaTarefa": {
+            "description": "Tarefa aberta mais antiga ou null se não houver tarefa aberta.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProximaTarefaResposta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "indicadores": {
+            "$ref": "#/components/schemas/IndicadoresResposta"
+          },
+          "descoberta": {
+            "description": "Descoberta contextual ou null quando não há evidência mínima.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DescobertaResposta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "compromissos",
+          "descoberta",
+          "dia",
+          "geradoEm",
+          "indicadores",
+          "proximaTarefa",
+          "proximoCompromisso"
+        ]
+      },
+      "IndicadoresResposta": {
+        "type": "object",
+        "description": "Indicadores estáveis de Hoje; 0 observado é distinto de null (Sem registro).",
+        "properties": {
+          "focoTrabalhadoMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Foco trabalhado hoje em ms (pausas descontadas); 0 é observado."
+          },
+          "tempoReservadoMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Soma dos compromissos do dia com início e fim; 0 é observado."
+          },
+          "compromissosSemDuracao": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Compromissos sem fim, excluídos do tempo reservado, com aviso na UI."
+          },
+          "tarefasConcluidasHoje": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Tarefas concluídas hoje; 0 é observado."
+          }
+        },
+        "required": [
+          "compromissosSemDuracao",
+          "focoTrabalhadoMs",
+          "tarefasConcluidasHoje",
+          "tempoReservadoMs"
+        ]
+      },
+      "ProximaTarefaResposta": {
+        "type": "object",
+        "description": "Próxima tarefa aberta (tarefa aberta mais antiga por ordem de criação).",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "titulo": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "titulo"
+        ]
+      },
+      "ProximoCompromissoResposta": {
+        "type": "object",
+        "description": "Próximo compromisso do dia (inclui o que está em andamento, com fim informado).",
+        "properties": {
+          "compromisso": {
+            "$ref": "#/components/schemas/CompromissoResposta"
+          },
+          "emAndamento": {
+            "type": "boolean",
+            "description": "true quando início <= agora < fim; false para o próximo futuro."
+          }
+        },
+        "required": [
+          "compromisso",
+          "emAndamento"
+        ]
+      },
+      "RegistroDescobertaResposta": {
+        "type": "object",
+        "description": "Registro diário de foco que originou a descoberta contextual.",
+        "properties": {
+          "dia": {
+            "type": "string",
+            "format": "date"
+          },
+          "semana": {
+            "type": "string",
+            "description": "Semana a que o registro pertence: atual (7 dias até ontem) ou anterior.",
+            "enum": [
+              "atual",
+              "anterior"
+            ]
+          },
+          "duracaoMs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Tempo de foco trabalhado no dia em ms."
+          }
+        },
+        "required": [
+          "dia",
+          "duracaoMs",
+          "semana"
         ]
       },
       "SessaoHistoricoResposta": {
