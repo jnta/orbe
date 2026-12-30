@@ -43,16 +43,15 @@ export function CartaoDescoberta({ descoberta }: { descoberta: Descoberta }) {
       </p>
       <p className="sinal-card__nota">{texto.nota}</p>
       <div className="acoes-linha">
-        <button
-          type="button"
-          className="orbe-button orbe-button--secundario"
+        <Botao
+          variante="secundario"
           aria-expanded={aberto}
           aria-controls="registros-descoberta"
           onClick={() => setAberto((valor) => !valor)}
         >
           {aberto ? <IconeX /> : <IconeLivro />}
           {aberto ? 'Fechar registros' : 'Abrir registros'}
-        </button>
+        </Botao>
       </div>
       {aberto ? (
         <div className="registros" id="registros-descoberta">
@@ -117,7 +116,7 @@ interface CartaoIndicadorProps {
 
 function CartaoIndicador({ rotulo, valor, semRegistro, legenda, periodo }: CartaoIndicadorProps) {
   return (
-    <article className="indicador">
+    <article className="orbe-card indicador">
       <h3 className="indicador__rotulo">{rotulo}</h3>
       <p
         className={
@@ -216,7 +215,7 @@ export function ListaCompromissos({
             ? `${compromisso.inicio}–${compromisso.fim}`
             : compromisso.inicio;
         return (
-          <li key={compromisso.id} className="agenda-item">
+          <li key={compromisso.id} className="orbe-item agenda-item">
             <p className="agenda-item__hora">{intervalo}</p>
             <div className="agenda-item__info">
               <p className="agenda-item__titulo">{compromisso.titulo}</p>

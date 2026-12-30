@@ -21,16 +21,20 @@ export function IndicadorDeFoco() {
 
   const sessao = foco.data.ativa ? foco.data.sessao : null;
   if (sessao === null) {
-    return <div className="focus-chip focus-chip--vazio">Sem foco ativo</div>;
+    return <div className="focus-chip focus-chip--vazio">Sem foco em andamento</div>;
   }
 
   const ativa = sessao.status === 'ativa';
   const rotulo = ativa ? 'Em foco' : 'Pausada';
   return (
-    <Link to="/tasks" className="focus-chip focus-chip--ativo">
+    <Link
+      to="/tasks"
+      className="focus-chip focus-chip--ativo"
+      title={`${rotulo} · ${sessao.tarefaTitulo}`}
+    >
       <span className="focus-chip__estado">
-        {ativa ? <IconePlay /> : <IconePausa />}
-        {rotulo}
+        {ativa ? <IconePlay tamanho="sm" /> : <IconePausa tamanho="sm" />}
+        <span className="focus-chip__estado-texto">{rotulo}</span>
       </span>
       <span className="focus-chip__tarefa">{sessao.tarefaTitulo}</span>
       <TempoDaSessao sessao={sessao} className="focus-chip__tempo" />

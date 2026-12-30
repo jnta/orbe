@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { sair } from '../api/cliente';
@@ -7,15 +7,17 @@ import type { SessaoUsuario } from '../api/modelos';
 import {
   Alerta,
   Botao,
+  BotaoIcone,
   IconeHoje,
   IconeMais,
   IconePainel,
   IconeSair,
   IconeTarefas,
   MarcaOrbe,
+  RegiaoViva,
 } from '../design-system/componentes';
 import { DialogoCaptura } from '../modules/capture/DialogoCaptura';
-import { badgeDoRascunho } from '../modules/capture/logica';
+import { badgeDoRascunho, contarPendentesDeItens } from '../modules/capture/logica';
 import { chaves, opcoesRascunhoCaptura } from './consultas';
 import { IndicadorDeFoco } from './IndicadorDeFoco';
 import { mensagemDeErro } from './foco/duracao';
@@ -42,10 +44,16 @@ export function AppShell({ usuario, children }: Props) {
   const [recolhida, setRecolhida] = useState<boolean>(lerPreferencia);
   const [capturaAberta, setCapturaAberta] = useState(false);
   const [anuncioCaptura, setAnuncioCaptura] = useState('');
+  const [anuncioRota, setAnuncioRota] = useState('');
   const rascunhoCaptura = useQuery(opcoesRascunhoCaptura);
-  const botaoCapturaRef = useRef<HTMLButtonElement>(null);
+  const capturaAtual = rascunhoCaptura.data ?? null;
+  const badgeCaptura = badgeDoRascunho(capturaAtual);
+  const pendentesCaptura = capturaAtual === null ? 0 : contarPendentesDeItens(capturaAtual.itens);
+  const botaoCapturaDesktopRef = useRef<HTMLButtonElement>(null);
+  const botaoCapturaMobileRef = useRef<HTMLButtonElement>(null);
   const origemCapturaRef = useRef<HTMLElement | null>(null);
   const estavaComCapturaAbertaRef = useRef(false);
+  const caminhoAnteriorRef = useRef(caminho);
 
   const abrirCaptura = useCallback(() => {
     const ativo = document.activeElement;
@@ -102,12 +110,35 @@ export function AppShell({ usuario, children }: Props) {
       ) {
         origem.focus();
       } else {
-        botaoCapturaRef.current?.focus();
+        const candidato =
+          [botaoCapturaDesktopRef.current, botaoCapturaMobileRef.current].find(
+            (botao) => botao !== null && botao.offsetParent !== null,
+          ) ?? null;
+        candidato?.focus();
       }
       origemCapturaRef.current = null;
     }, 0);
     return () => window.clearTimeout(id);
   }, [capturaAberta]);
+
+  useEffect(() => {
+    if (caminhoAnteriorRef.current === caminho) return undefined;
+    caminhoAnteriorRef.current = caminho;
+    const rotulo =
+      caminho === '/' ? 'Hoje' : caminho === '/tasks' ? 'Tasks' : 'Página não encontrada';
+    setAnuncioRota(`Página ${rotulo}`);
+    if (document.querySelector('dialog[open]') !== null) return undefined;
+    const id = window.setTimeout(() => {
+      const titulo = document.querySelector<HTMLElement>('#conteudo h1');
+      if (titulo !== null) {
+        if (!titulo.hasAttribute('tabindex')) titulo.tabIndex = -1;
+        titulo.focus();
+      } else {
+        document.getElementById('conteudo')?.focus();
+      }
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [caminho]);
 
   const logout = useMutation({
     mutationFn: sair,
@@ -133,7 +164,97 @@ export function AppShell({ usuario, children }: Props) {
 
   const caminhoAtivoHoje = caminho === '/';
   const caminhoAtivoTasks = caminho === '/tasks';
-  const badgeCaptura = badgeDoRascunho(rascunhoCaptura.data ?? null);
+  const rotuloSair = usuario !== null ? `Sair da conta de ${usuario}` : 'Sair da conta';
+
+  function renderBotaoCaptura(
+    ref: RefObject<HTMLButtonElement | null>,
+    origem: 'desktop' | 'mobile',
+  ) {
+    return (
+      <Botao
+        ref={ref}
+        type="button"
+        variante="primario"
+        className={`shell__captura shell__captura--${origem}`}
+        onClick={abrirCaptura}
+        title="Capturar (atalho: C fora de campos de texto)"
+        aria-keyshortcuts="C"
+      >
+        <IconeMais />
+        <span className="shell__captura-texto">Capturar</span>
+        {badgeCaptura === '' ? (
+          <kbd className="kbd" aria-hidden="true">
+            C
+          </kbd>
+        ) : (
+          <>
+            <span
+              className="captura-badge"
+              data-pendente={pendentesCaptura > 0 ? 'true' : 'false'}
+              aria-hidden="true"
+            >
+              <span className="captura-badge__texto">{badgeCaptura}</span>
+              <span className="captura-badge__contagem">
+                {pendentesCaptura > 0 ? pendentesCaptura : '•'}
+              </span>
+            </span>
+            <span className="sr-only">{badgeCaptura}. Atalho C</span>
+          </>
+        )}
+      </Botao>
+    );
+  }
+
+  function renderMarca() {
+    return (
+      <Link to="/" className="shell__marca" aria-label="Orbe — ir para Hoje" title="Ir para Hoje">
+        <MarcaOrbe />
+      </Link>
+    );
+  }
+
+  function renderNavegacao() {
+    return (
+      <nav className="shell__nav" aria-label="Navegação principal">
+        <Link
+          to="/"
+          className={caminhoAtivoHoje ? 'shell__link shell__link--ativo' : 'shell__link'}
+          aria-label="Hoje"
+          aria-current={caminhoAtivoHoje ? 'page' : undefined}
+          title="Hoje"
+        >
+          <IconeHoje />
+          <span className="shell__link-texto">Hoje</span>
+        </Link>
+        <Link
+          to="/tasks"
+          className={caminhoAtivoTasks ? 'shell__link shell__link--ativo' : 'shell__link'}
+          aria-label="Tasks"
+          aria-current={caminhoAtivoTasks ? 'page' : undefined}
+          title="Tasks"
+        >
+          <IconeTarefas />
+          <span className="shell__link-texto">Tasks</span>
+        </Link>
+      </nav>
+    );
+  }
+
+  function renderBotaoSair(mobile: boolean) {
+    return (
+      <Botao
+        variante="secundario"
+        className={mobile ? 'shell__logout shell__logout--mobile' : 'shell__logout'}
+        onClick={() => logout.mutate()}
+        disabled={logout.isPending}
+        aria-label={rotuloSair}
+        title="Sair"
+      >
+        <IconeSair />
+        <span className="shell__logout-texto">{logout.isPending ? 'Saindo…' : 'Sair'}</span>
+      </Botao>
+    );
+  }
 
   return (
     <div
@@ -144,81 +265,50 @@ export function AppShell({ usuario, children }: Props) {
       <a className="skip-link" href="#conteudo">
         Pular para o conteúdo
       </a>
-      <aside className="shell__aside" aria-label="Navegação e foco">
+
+      <aside id="navegacao-lateral" className="shell__aside" aria-label="Navegação e foco">
         <div className="shell__topo">
-          <Link to="/" className="shell__marca" aria-label="Orbe — Hoje">
-            <MarcaOrbe />
-          </Link>
-          <button
-            type="button"
-            className="orbe-icon-button shell__recolher"
+          {renderMarca()}
+          <BotaoIcone
+            rotulo={recolhida ? 'Expandir navegação' : 'Recolher navegação'}
+            className="shell__recolher"
             onClick={alternarNavegacao}
             aria-expanded={!recolhida}
-            aria-label={recolhida ? 'Expandir navegação' : 'Recolher navegação'}
+            aria-controls="navegacao-lateral"
+            title={recolhida ? 'Expandir navegação' : 'Recolher navegação'}
           >
             <IconePainel />
-          </button>
+          </BotaoIcone>
         </div>
 
-        <button
-          ref={botaoCapturaRef}
-          type="button"
-          className="orbe-button orbe-button--primario shell__captura"
-          onClick={abrirCaptura}
-          title="Atalho: C (fora de campos de texto)"
-          aria-keyshortcuts="C"
-        >
-          <IconeMais />
-          <span className="shell__captura-texto">Capturar</span>
-          {badgeCaptura === '' ? (
-            <kbd className="kbd" aria-hidden="true">
-              C
-            </kbd>
-          ) : (
-            <>
-              <span className="captura-badge">{badgeCaptura}</span>
-              <span className="sr-only">Atalho C</span>
-            </>
-          )}
-        </button>
-
-        <nav className="shell__nav" aria-label="Navegação principal">
-          <Link
-            to="/"
-            className={caminhoAtivoHoje ? 'shell__link shell__link--ativo' : 'shell__link'}
-            aria-label="Hoje"
-            aria-current={caminhoAtivoHoje ? 'page' : undefined}
-          >
-            <IconeHoje />
-            <span className="shell__link-texto">Hoje</span>
-          </Link>
-          <Link
-            to="/tasks"
-            className={caminhoAtivoTasks ? 'shell__link shell__link--ativo' : 'shell__link'}
-            aria-label="Tasks"
-            aria-current={caminhoAtivoTasks ? 'page' : undefined}
-          >
-            <IconeTarefas />
-            <span className="shell__link-texto">Tasks</span>
-          </Link>
-        </nav>
-
+        {renderBotaoCaptura(botaoCapturaDesktopRef, 'desktop')}
+        {renderNavegacao()}
         <IndicadorDeFoco />
 
         <div className="shell__rodape">
-          <span className="shell__usuario">{usuario ?? 'Sessão ativa'}</span>
-          <Botao
-            variante="secundario"
-            onClick={() => logout.mutate()}
-            disabled={logout.isPending}
-            aria-label="Sair da conta"
-          >
-            <IconeSair />
-            {logout.isPending ? 'Saindo…' : 'Sair'}
-          </Botao>
+          <span className="shell__usuario" title={usuario ?? undefined}>
+            {usuario ?? 'Sessão ativa'}
+          </span>
+          {renderBotaoSair(false)}
           {logout.isError ? <Alerta>{mensagemDeErro(logout.error)}</Alerta> : null}
         </div>
       </aside>
+
+      <header className="shell__mobile" aria-label="Navegação e foco">
+        <div className="shell__mobile-topo">
+          <div className="shell__mobile-identidade">
+            {renderMarca()}
+            <span className="shell__usuario" title={usuario ?? undefined}>
+              {usuario ?? 'Sessão ativa'}
+            </span>
+          </div>
+          {renderBotaoCaptura(botaoCapturaMobileRef, 'mobile')}
+          {renderBotaoSair(true)}
+        </div>
+        {renderNavegacao()}
+        <IndicadorDeFoco />
+        {logout.isError ? <Alerta>{mensagemDeErro(logout.error)}</Alerta> : null}
+      </header>
 
       <main id="conteudo" className="shell__main" tabIndex={-1}>
         {children}
@@ -229,9 +319,8 @@ export function AppShell({ usuario, children }: Props) {
         aoFechar={fecharCaptura}
         aoAnunciar={anunciarCaptura}
       />
-      <p id="anuncio-captura" className="sr-only" role="status" aria-live="polite">
-        {anuncioCaptura}
-      </p>
+      <RegiaoViva id="anuncio-captura" mensagem={anuncioCaptura} />
+      <RegiaoViva id="anuncio-rota" mensagem={anuncioRota} />
     </div>
   );
 }
