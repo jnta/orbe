@@ -166,12 +166,12 @@ Schemas principais:
 | `make gate-pr` (aquecido; check/integração em cache Gradle + build/e2e reais) | PASS — e2e 10/10 (axe default; 51,5 s) | 70,29 s |
 | `make mutation` (PIT `tasks.domain`, threshold 85%) | PASS — 143 mutantes, 131 mortos (**92%**), 174/174 linhas cobertas | 16,08 s |
 
-### Atualização #9 (Estudos) — 30/12/2026
+### Atualização #9 (Estudos) — 30/12/2026 (revisão de correções aplicada em 30/12/2026)
 
 - **Domínio:** `AvaliadorDeItensTest` agora cobre estudo pronto, duplicata contra estudo persistido/tarefa/irmão e precedência sem `pendente_estudo`.
-- **Integração:** 24 testes no total; captura confirmando estudo cria `study_itens` + tarefa compartilhada com estimativa/URL persistidas; duplicata contra estudo existente vira `pendente_duplicata` sem bloquear tarefa pronta; acentos em caixa alta geram estudo confirmável e tarefa ambígua pendente; confirmação concorrente de estudo+tarefa com mesma chave é idempotente (4×200, 1 estudo, 1 tarefa compartilhada + 1 tarefa, 1 confirmação).
+- **Integração:** 26 testes no total (após correções da revisão de #9); captura confirmando estudo cria `study_itens` + tarefa compartilhada com estimativa/URL persistidas; duplicata contra estudo existente vira `pendente_duplicata` sem bloquear tarefa pronta; acentos em caixa alta geram estudo confirmável e tarefa ambígua pendente; confirmação concorrente de estudo+tarefa com mesma chave é idempotente (4×200, 1 estudo, 1 tarefa compartilhada + 1 tarefa, 1 confirmação).
 - **Frontend:** `StatusItemCaptura` sem `pendente_estudo`; `contarProntos` considera tarefa e estudo; confirmação invalida também `chaves.estudos`; testes de lógica/componentes atualizados; e2e de captura confirma estudo e verifica tarefa compartilhada em Tasks.
-- **Tempos/contagens finais (30/12/2026):** 124 testes rápidos backend, 24 de integração, 47 Vitest em 12 arquivos e 18 execuções e2e (9 cenários × 2 viewports); PIT `tasks.domain` 148 mutantes/136 mortos (92%), 178/178 linhas; tempos em [README](../../README.md#verificação-e-gates).
+- **Tempos/contagens finais (30/12/2026):** 124 testes rápidos backend, 26 de integração, 47 Vitest em 12 arquivos e 18 execuções e2e (9 cenários × 2 viewports); PIT `tasks.domain` 148 mutantes/136 mortos (92%), 178/178 linhas; tempos em [README](../../README.md#verificação-e-gates).
 
 ## 7. Limitações e pontos não cobertos
 
