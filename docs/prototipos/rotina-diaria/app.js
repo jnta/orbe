@@ -238,6 +238,23 @@
       };
     }
 
+    if (cenario === 'indicadores-indisponiveis') {
+      return {
+        compromissos: [{ id: 'c1', titulo: 'Consulta de rotina', inicio: '14:00', fim: '15:30' }],
+        tarefas: [
+          tarefa('t1', 'Organizar notas do capítulo 4', 'aberta', 'hoje'),
+          tarefa('t2', 'Enviar relatório semanal', 'concluida', 'hoje', true),
+        ],
+        estudos: [
+          estudo('e1', 'Estatística — distribuições', 40, null, null, [], null, 'na-fila'),
+          estudo('e2', 'Arquitetura — capítulo 4', null, null, 'https://example.com/arquitetura', [], null, 'na-fila'),
+        ],
+        indicadores: { focoMin: null, reservadoIndisponivel: true },
+        descoberta: null,
+        foco: null,
+      };
+    }
+
     const base = {
       compromissos: [
         { id: 'c1', titulo: 'Reunião de alinhamento', inicio: '09:00', fim: '10:00' },
@@ -338,6 +355,7 @@
       erroValidacao: null,
       confirmarDescarte: false,
       timer: null,
+      origem: null,
     },
   };
 
@@ -440,10 +458,11 @@
     const rotulo = ativo ? 'Em foco' : 'Pausada';
     const contexto = f.contexto === 'estudo' ? 'Estudo' : 'Tarefa';
     const destino = f.contexto === 'estudo' ? 'estudos' : 'tasks';
-    return `<button type="button" class="focus-chip focus-chip--ativo" data-action="ir-foco" data-view="${destino}" aria-label="${rotulo}: ${esc(f.titulo)}. ${contexto}. Abrir ${destino === 'estudos' ? 'Estudos' : 'Tasks'}">
+    return `<button type="button" class="focus-chip focus-chip--ativo" data-action="ir-foco" data-view="${destino}">
       <span class="focus-chip__estado">${icone(ativo ? 'play' : 'pause')} ${rotulo} · ${contexto}</span>
       <span class="focus-chip__tarefa">${esc(f.titulo)}</span>
       <span class="focus-chip__tempo" data-timer-foco>${formatarCronometro(focoTempoMs())}</span>
+      <span class="sr-only">Abrir ${destino === 'estudos' ? 'Estudos' : 'Tasks'}</span>
     </button>`;
   }
 
@@ -459,15 +478,16 @@
     };
     aside.innerHTML = `
       <div class="shell__topo">
-        <button type="button" class="shell__marca" data-action="ir" data-view="hoje" aria-label="Orbe — ir para Hoje">
+        <button type="button" class="shell__marca" data-action="ir" data-view="hoje">
           <img src="../../design-system/brand/simbolo-claro.svg" width="28" height="28" alt="" aria-hidden="true" />
           <span>Orbe</span>
+          <span class="sr-only">— ir para Hoje</span>
         </button>
       </div>
-      <button type="button" class="orbe-button orbe-button--primario shell__captura" id="btn-capturar" data-action="abrir-captura" title="Atalho: C" aria-label="Capturar texto (atalho C)${badge ? ` — ${badge}` : ''}">
+      <button type="button" class="orbe-button orbe-button--primario shell__captura" id="btn-capturar" data-action="abrir-captura" title="Atalho: C (fora de campos de texto)" aria-keyshortcuts="C">
         ${icone('plus')}
         <span>Capturar</span>
-        ${badge ? `<span class="captura-badge">${esc(badge)}</span>` : '<kbd class="kbd" aria-hidden="true">C</kbd>'}
+        ${badge ? `<span class="captura-badge">${esc(badge)}</span><span class="sr-only">Atalho C</span>` : '<kbd class="kbd">C</kbd>'}
       </button>
       <nav class="shell__nav" aria-label="Navegação principal">
         ${navItem('hoje', 'Hoje', 'hoje')}
@@ -627,12 +647,14 @@
         ? 'Nenhuma sessão registrada hoje.'
         : 'Realizado · pausas descontadas.';
     const reservado = resumoReservado();
-    const legendaReservado =
-      reservado.total === 0
+    const reservadoIndisponivel = state.indicadores.reservadoIndisponivel === true;
+    const legendaReservado = reservadoIndisponivel
+      ? 'Agenda indisponível para o cálculo do tempo reservado.'
+      : reservado.total === 0
         ? 'Nenhum compromisso com duração hoje.'
         : `${reservado.comDuracao} ${reservado.comDuracao === 1 ? 'compromisso' : 'compromissos'} no dia.`;
     const notaSemFim =
-      reservado.semDuracao > 0
+      !reservadoIndisponivel && reservado.semDuracao > 0
         ? ` ${reservado.semDuracao} ${reservado.semDuracao === 1 ? 'compromisso sem duração não entra' : 'compromissos sem duração não entram'} no total.`
         : '';
     const concluidas = state.tarefas.filter((t) => t.status === 'concluida' && t.concluidaHoje).length;
@@ -649,7 +671,7 @@
     return `
       <section class="indicadores" aria-label="Indicadores de hoje">
         ${card('Tempo de foco hoje', focoSemRegistro ? 'Sem registro' : formatarMinutos(focoMin), focoSemRegistro, focoLegenda, 'Hoje · realizado')}
-        ${card('Tempo reservado na agenda', formatarMinutos(reservado.total), false, `${legendaReservado}${notaSemFim}`, 'Hoje · reservado')}
+        ${card('Tempo reservado na agenda', reservadoIndisponivel ? 'Sem registro' : formatarMinutos(reservado.total), reservadoIndisponivel, `${legendaReservado}${notaSemFim}`, 'Hoje · reservado')}
         ${card('Tarefas concluídas', String(concluidas), false, concluidas === 0 ? 'Nenhuma tarefa concluída hoje.' : `${concluidas} ${concluidas === 1 ? 'tarefa concluída' : 'tarefas concluídas'} hoje.`, 'Hoje')}
       </section>
     `;
@@ -851,7 +873,7 @@
   function renderLinkReferencia(item) {
     if (!item.refUrl) return '<span class="sem-registro-inline">Sem registro</span>';
     const rotulo = item.refLabel ? item.refLabel : hostname(item.refUrl);
-    return `<a href="${esc(item.refUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir referência externa: ${esc(item.refLabel || item.titulo)} (abre em nova aba; mantém a sessão)">${icone('external')} ${esc(rotulo)} <span class="sr-only">(abre em nova aba; mantém a sessão)</span></a>`;
+    return `<a href="${esc(item.refUrl)}" target="_blank" rel="noopener noreferrer">${icone('external')} ${esc(rotulo)} <span class="sr-only">— abre referência externa em nova aba; mantém a sessão</span></a>`;
   }
 
   function renderSessaoEstudo() {
@@ -1453,14 +1475,16 @@
       const exemplo1 = 'Estudar 40 min de estatística; ligar para o dentista; revisar exercícios de estatística';
       const exemplo2 = 'Talvez estudar química amanhã; ligar para o dentista';
       const exemplo3 = '123 456';
+      const idErroTexto = c.erro ? 'erro-captura' : c.erroValidacao ? 'erro-captura-texto' : '';
+      const descricaoTexto = idErroTexto ? `captura-dica ${idErroTexto}` : 'captura-dica';
       corpo = `
-        ${c.erro ? `<p class="orbe-alert" data-alerta-captura role="alert">${icone('alerta')}<span>${esc(c.erro)}</span></p>` : ''}
+        ${c.erro ? `<p class="orbe-alert" data-alerta-captura id="erro-captura" role="alert">${icone('alerta')}<span>${esc(c.erro)}</span></p>` : ''}
         ${c.erroValidacao ? `<p class="orbe-alert" data-alerta-captura id="erro-captura-texto" role="alert">${icone('alerta')}<span>${esc(c.erroValidacao)}</span></p>` : ''}
         <p class="section-hint">Escreva uma frase em português. O Orbe separa em itens editáveis e nada é gravado antes da sua confirmação.</p>
         <form id="form-captura" class="form-captura" data-form="captura-texto" novalidate>
           <div class="orbe-field">
             <label for="captura-texto">O que você quer registrar?</label>
-            <textarea id="captura-texto" name="texto" rows="4" aria-describedby="captura-dica" aria-invalid="${c.erroValidacao || c.erro ? 'true' : 'false'}" placeholder="Ex.: Estudar 40 min de estatística; ligar para o dentista">${esc(c.texto)}</textarea>
+            <textarea id="captura-texto" name="texto" rows="4" aria-describedby="${descricaoTexto}" aria-invalid="${idErroTexto ? 'true' : 'false'}" placeholder="Ex.: Estudar 40 min de estatística; ligar para o dentista">${esc(c.texto)}</textarea>
             <p class="field-hint" id="captura-dica">Separe registros com ponto e vírgula ou quebra de linha. Atalho: Ctrl/Cmd + Enter.</p>
           </div>
           <div class="captura-exemplos" role="group" aria-label="Exemplos de demonstração">
@@ -1580,12 +1604,32 @@
     c.erroValidacao = null;
     c.confirmarDescarte = false;
     c.timer = null;
+    c.origem = null;
+  }
+
+  function focarOrigemCaptura(origem) {
+    if (
+      origem instanceof HTMLElement &&
+      document.contains(origem) &&
+      !origem.hasAttribute('disabled') &&
+      origem.offsetParent !== null
+    ) {
+      origem.focus();
+      return;
+    }
+    const botao = document.getElementById('btn-capturar');
+    if (botao) botao.focus();
   }
 
   function abrirCaptura() {
     const dlg = document.getElementById('dialogo-captura');
     if (!dlg || dlg.open) return;
     const c = state.captura;
+    const ativo = document.activeElement;
+    c.origem =
+      ativo instanceof HTMLElement && ativo !== document.body && ativo !== document.documentElement
+        ? ativo
+        : null;
     if (c.timer) {
       window.clearTimeout(c.timer);
       c.timer = null;
@@ -1610,6 +1654,7 @@
     const dlg = document.getElementById('dialogo-captura');
     const c = state.captura;
     if (!dlg || !dlg.open) return;
+    const origem = c.origem;
     if (c.timer) {
       window.clearTimeout(c.timer);
       c.timer = null;
@@ -1627,22 +1672,20 @@
     c.confirmarDescarte = false;
     c.erroValidacao = null;
     c.aberta = false;
+    c.origem = null;
     dlg.close();
     renderShell();
-    renderView();
-    const botao = document.getElementById('btn-capturar');
-    if (botao) botao.focus();
+    focarOrigemCaptura(origem);
   }
 
   function descartarCapturaTudo() {
     const dlg = document.getElementById('dialogo-captura');
+    const origem = state.captura.origem;
     resetCaptura();
     if (dlg && dlg.open) dlg.close();
     renderShell();
-    renderView();
     mostrarToast('Captura descartada. Nada foi gravado.', { icone: 'trash' });
-    const botao = document.getElementById('btn-capturar');
-    if (botao) botao.focus();
+    focarOrigemCaptura(origem);
   }
 
   function interpretarCaptura() {
@@ -2087,11 +2130,44 @@
     const [item] = state.estudos.splice(indice, 1);
     state.estudos.splice(destino, 0, item);
     renderView();
-    focar(`#estudo-titulo-${item.id}`);
+    const seletorDirecao = `[data-action="mover-estudo"][data-id="${item.id}"][data-dir="${direcao}"]`;
+    let botaoFoco = document.querySelector(seletorDirecao);
+    if (!botaoFoco || botaoFoco.disabled) {
+      const oposto = document.querySelector(
+        `[data-action="mover-estudo"][data-id="${item.id}"][data-dir="${direcao * -1}"]`,
+      );
+      if (oposto && !oposto.disabled) botaoFoco = oposto;
+    }
+    if (botaoFoco && !botaoFoco.disabled) botaoFoco.focus();
+    else focar(`#estudo-titulo-${item.id}`);
     anunciar(`“${item.titulo}” movido para a posição ${destino + 1} de ${state.estudos.length}.`);
   }
 
+  function removerEstudoItem(itemId) {
+    const indice = state.estudos.findIndex((e) => e.id === itemId);
+    if (indice < 0) return;
+    const [removido] = state.estudos.splice(indice, 1);
+    state.removerEstudoId = null;
+    if (state.foco && state.foco.contexto === 'estudo' && state.foco.itemId === itemId) {
+      state.foco = null;
+    }
+    renderAll();
+    focar('#titulo-fila-estudos');
+    acaoDesfazer = () => {
+      state.estudos.splice(indice, 0, removido);
+      renderAll();
+      focar(`#estudo-titulo-${removido.id}`);
+    };
+    mostrarToast(`“${removido.titulo}” removido da fila.`, { icone: 'trash', acao: 'Desfazer' });
+  }
+
   function pedirRemocaoEstudo(itemId) {
+    const item = state.estudos.find((e) => e.id === itemId);
+    if (!item) return;
+    if (item.sessoes.length === 0) {
+      removerEstudoItem(itemId);
+      return;
+    }
     state.removerEstudoId = itemId;
     renderView();
     const confirmacao = document.querySelector(`#estudo-item-${itemId} .confirmacao-remocao`);
@@ -2112,21 +2188,7 @@
   }
 
   function confirmarRemocaoEstudo(itemId) {
-    const indice = state.estudos.findIndex((e) => e.id === itemId);
-    if (indice < 0) return;
-    const [removido] = state.estudos.splice(indice, 1);
-    state.removerEstudoId = null;
-    if (state.foco && state.foco.contexto === 'estudo' && state.foco.itemId === itemId) {
-      state.foco = null;
-    }
-    renderAll();
-    focar('#titulo-fila-estudos');
-    acaoDesfazer = () => {
-      state.estudos.splice(indice, 0, removido);
-      renderAll();
-      focar(`#estudo-titulo-${removido.id}`);
-    };
-    mostrarToast(`“${removido.titulo}” removido da fila.`, { icone: 'trash', acao: 'Desfazer' });
+    removerEstudoItem(itemId);
   }
 
   function adicionarEstudo(form) {
@@ -2135,7 +2197,15 @@
     const revisaoEl = form.querySelector('#estudo-revisao');
     const refEl = form.querySelector('#estudo-referencia');
     const erroEl = form.querySelector('#erro-estudo');
-    [tituloEl, estimativaEl, refEl].forEach((el) => el.removeAttribute('aria-invalid'));
+    const descricoesBase = new Map([
+      [tituloEl, 'dica-estudo-titulo'],
+      [estimativaEl, 'dica-estudo-opcionais'],
+      [refEl, 'dica-estudo-opcionais'],
+    ]);
+    [tituloEl, estimativaEl, refEl].forEach((el) => {
+      el.removeAttribute('aria-invalid');
+      el.setAttribute('aria-describedby', descricoesBase.get(el));
+    });
     const erros = [];
     const titulo = tituloEl.value.trim();
     const estimativaRaw = estimativaEl.value.trim();
@@ -2161,7 +2231,13 @@
       }
     }
     if (erros.length > 0) {
-      erros.forEach((erro) => erro.el.setAttribute('aria-invalid', 'true'));
+      erros.forEach((erro) => {
+        erro.el.setAttribute('aria-invalid', 'true');
+        const base = erro.el.getAttribute('aria-describedby') || '';
+        if (!base.split(/\s+/).includes('erro-estudo')) {
+          erro.el.setAttribute('aria-describedby', `${base} erro-estudo`.trim());
+        }
+      });
       erroEl.innerHTML = `${icone('alerta')}<span>${erros.map((e) => esc(e.msg)).join(' ')}</span>`;
       erroEl.hidden = false;
       erros[0].el.focus();
@@ -2194,7 +2270,10 @@
     const inicioEl = form.querySelector('#compromisso-inicio');
     const fimEl = form.querySelector('#compromisso-fim');
     const erroEl = form.querySelector('#erro-compromisso');
-    [tituloEl, inicioEl, fimEl].forEach((el) => el.removeAttribute('aria-invalid'));
+    [tituloEl, inicioEl, fimEl].forEach((el) => {
+      el.removeAttribute('aria-invalid');
+      el.removeAttribute('aria-describedby');
+    });
     const erros = [];
     const titulo = tituloEl.value.trim();
     const inicio = inicioEl.value;
@@ -2206,7 +2285,10 @@
       erros.push({ el: fimEl, msg: 'O fim deve ser posterior ao início.' });
     }
     if (erros.length > 0) {
-      erros.forEach((erro) => erro.el.setAttribute('aria-invalid', 'true'));
+      erros.forEach((erro) => {
+        erro.el.setAttribute('aria-invalid', 'true');
+        erro.el.setAttribute('aria-describedby', 'erro-compromisso');
+      });
       erroEl.innerHTML = `${icone('alerta')}<span>${erros.map((e) => esc(e.msg)).join(' ')}</span>`;
       erroEl.hidden = false;
       erros[0].el.focus();
@@ -2467,6 +2549,7 @@
         state.captura.erro = null;
         state.captura.erroValidacao = null;
         alvo.removeAttribute('aria-invalid');
+        alvo.setAttribute('aria-describedby', 'captura-dica');
         const dlg = document.getElementById('dialogo-captura');
         if (dlg) {
           dlg.querySelectorAll('[data-alerta-captura]').forEach((el) => el.remove());

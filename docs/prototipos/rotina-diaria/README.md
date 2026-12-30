@@ -11,8 +11,10 @@ Abra [`index.html`](index.html) diretamente no navegador, ou sirva a pasta `docs
 
 ## O que demonstrar
 
-- **Barra do protótipo:** alterne o cenário entre `Com dados`, `Sem histórico suficiente`, `Vazio / zero`,
-  `Carregando` e `Erro`. O cenário `Erro` também faz a interpretação da captura falhar para mostrar recuperação.
+- **Barra do protótipo:** alterne o cenário entre `Com dados`, `Sem histórico suficiente`,
+  `Indicadores indisponíveis` (foco e tempo reservado `null`/`Sem registro` ao lado de contagens observadas),
+  `Vazio / zero`, `Carregando` e `Erro`. O cenário `Erro` também faz a interpretação da captura falhar para
+  mostrar recuperação.
 - **Hoje (`/`):** descoberta contextual com `Abrir registros` (período, comparação e tabela de origem);
   próximo compromisso; foco em andamento; indicadores (reservado × realizado, zero × Sem registro);
   criar/remover compromisso com validação acessível e `Desfazer`; próxima tarefa e estados vazios.

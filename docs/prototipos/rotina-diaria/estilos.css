@@ -127,9 +127,12 @@ p {
 
 .proto-bar__controle {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--orbe-space-8);
   margin-left: auto;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .proto-bar label {
@@ -139,6 +142,8 @@ p {
 
 .proto-bar select {
   min-height: var(--orbe-target);
+  min-width: 0;
+  max-width: 100%;
   padding: 0 var(--orbe-space-12);
   border-radius: var(--orbe-button);
   border: 1px solid var(--orbe-border);
@@ -1550,17 +1555,22 @@ dialog.orbe-dialog::backdrop {
   overflow-wrap: anywhere;
 }
 
-.estudo-item__dado dd a {
+.estudo-item__dado dd a,
+.acoes-linha a {
   display: inline-flex;
   align-items: center;
   gap: var(--orbe-space-4);
-  min-height: 32px;
+  min-height: var(--orbe-target);
+  padding: 0 var(--orbe-space-4);
   font-weight: 700;
+  text-align: left;
 }
 
-.estudo-item__dado dd a svg {
-  width: 14px;
-  height: 14px;
+.estudo-item__dado dd a svg,
+.acoes-linha a svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
 }
 
 .sem-registro-inline {
@@ -1753,7 +1763,8 @@ dialog.orbe-dialog::backdrop {
   .proto-bar__controle {
     margin-left: 0;
     width: 100%;
-    justify-content: space-between;
+    justify-content: flex-start;
+    row-gap: var(--orbe-space-8);
   }
 
   .proto-bar__controle label {
