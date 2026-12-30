@@ -25,6 +25,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class JdbcCapturaRepositorio implements CapturaRepositorio {
 
+  private static final long CHAVE_LOCK_CRIACAO = 0x4F52424543415041L;
+
   private final JdbcClient jdbc;
 
   public JdbcCapturaRepositorio(JdbcClient jdbc) {
@@ -38,6 +40,28 @@ public class JdbcCapturaRepositorio implements CapturaRepositorio {
             SELECT id, chave_idempotencia, texto_original, status, criada_em, atualizada_em
               FROM capture_capturas
              WHERE id = :id
+            """)
+        .param("id", id)
+        .query(JdbcCapturaRepositorio::mapearCaptura)
+        .optional();
+  }
+
+  @Override
+  public void bloquearCriacao() {
+    jdbc.sql("SELECT pg_advisory_xact_lock(:chave)")
+        .param("chave", CHAVE_LOCK_CRIACAO)
+        .query((rs, linha) -> Boolean.TRUE)
+        .single();
+  }
+
+  @Override
+  public Optional<Captura> buscarPorIdParaAtualizar(UUID id) {
+    return jdbc.sql(
+            """
+            SELECT id, chave_idempotencia, texto_original, status, criada_em, atualizada_em
+              FROM capture_capturas
+             WHERE id = :id
+             FOR UPDATE
             """)
         .param("id", id)
         .query(JdbcCapturaRepositorio::mapearCaptura)

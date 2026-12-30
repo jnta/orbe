@@ -14,6 +14,15 @@ public interface CapturaRepositorio {
 
   Optional<Captura> buscarPorId(UUID id);
 
+  /** Lê a captura com bloqueio de linha ({@code SELECT ... FOR UPDATE}) na transação atual. */
+  Optional<Captura> buscarPorIdParaAtualizar(UUID id);
+
+  /**
+   * Adquire o lock transacional de criação de capturas (serializa checagem de idempotência,
+   * rascunho aberto e inserção entre requisições concorrentes).
+   */
+  void bloquearCriacao();
+
   Optional<Captura> buscarPorChaveIdempotencia(String chaveIdempotencia);
 
   Optional<Captura> buscarAberta();

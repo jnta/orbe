@@ -54,6 +54,22 @@ class InterpretadorDeterministicoTest {
   }
 
   @Test
+  void reconhecePalavrasChaveEAcentuadasEmMaiuscula() {
+    for (String trecho : List.of("QUÍMICA", "ESTATÍSTICA", "MATÉRIA", "CAPÍTULO")) {
+      assertThat(interpretador.interpretar(trecho).getFirst().tipo())
+          .as(trecho)
+          .isEqualTo(TipoItemCaptura.ESTUDO);
+    }
+    assertThat(
+            interpretador.interpretar("NÃO SEI se ligar para o banco").getFirst().origemAmbigua())
+        .isTrue();
+    assertThat(interpretador.interpretar("ACHO QUE enviar proposta").getFirst().origemAmbigua())
+        .isTrue();
+    assertThat(interpretador.interpretar("TALVEZ ligar para o banco").getFirst().origemAmbigua())
+        .isTrue();
+  }
+
+  @Test
   void marcaAmbiguidadePorPalavraChaveOuInterrogacaoNoFim() {
     assertThat(interpretador.interpretar("talvez ligar para o banco").getFirst().origemAmbigua())
         .isTrue();

@@ -19,16 +19,24 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Casos de uso da Captura textual global: rascunho persistido, revisão de itens, confirmação
  * explícita e idempotente e descarte. Só acessa {@code tasks} pela API pública do pacote base.
+ *
+ * <p>Concorrência: criação e confirmação rodam em {@link TransactionTemplate} para que colisões de
+ * chave única/índice de rascunho aberto sejam tratadas fora da transação abortada (reconsulta por
+ * chave e replay/409). Mutações por captura travam a linha da captura ({@code SELECT ... FOR
+ * UPDATE}), serializando confirmações e edições concorrentes da mesma captura.
  */
 @Service
 public class ServicoDeCaptura {
@@ -38,24 +46,36 @@ public class ServicoDeCaptura {
   private final ConsultasDeTasks consultasDeTasks;
   private final ComandosDeTasks comandosDeTasks;
   private final Clock relogio;
+  private final TransactionTemplate transacao;
 
   public ServicoDeCaptura(
       CapturaRepositorio repositorio,
       InterpretadorDeCaptura interpretador,
       ConsultasDeTasks consultasDeTasks,
       ComandosDeTasks comandosDeTasks,
-      Clock relogio) {
+      Clock relogio,
+      PlatformTransactionManager gerenciadorTransacoes) {
     this.repositorio = repositorio;
     this.interpretador = interpretador;
     this.consultasDeTasks = consultasDeTasks;
     this.comandosDeTasks = comandosDeTasks;
     this.relogio = relogio;
+    this.transacao = new TransactionTemplate(gerenciadorTransacoes);
   }
 
-  @Transactional
   public ResultadoDeCriacao criarRascunho(String texto, String chaveIdempotencia) {
     Captura.validarTexto(texto);
     String chave = Captura.validarChave(chaveIdempotencia);
+    try {
+      return Objects.requireNonNull(
+          transacao.execute(status -> criarRascunhoEmTransacao(texto, chave)));
+    } catch (DataIntegrityViolationException erro) {
+      return resolverColisaoDeCriacao(texto, chave);
+    }
+  }
+
+  private ResultadoDeCriacao criarRascunhoEmTransacao(String texto, String chave) {
+    repositorio.bloquearCriacao();
     Optional<Captura> existente = repositorio.buscarPorChaveIdempotencia(chave);
     if (existente.isPresent()) {
       Captura captura = existente.get();
@@ -76,12 +96,7 @@ public class ServicoDeCaptura {
     }
     Instant agora = relogio.instant();
     Captura captura = Captura.criar(UUID.randomUUID(), chave, texto, agora);
-    try {
-      repositorio.inserir(captura);
-    } catch (DataIntegrityViolationException erro) {
-      throw ErroDeDominio.conflito(
-          "Já existe um rascunho de captura aberto ou a chave de idempotência já foi usada.");
-    }
+    repositorio.inserir(captura);
     int ordem = 0;
     for (ItemInterpretado interpretado : interpretados) {
       ItemDeCaptura item =
@@ -89,6 +104,25 @@ public class ServicoDeCaptura {
       repositorio.inserirItem(item);
     }
     return new ResultadoDeCriacao(detalhar(captura), true);
+  }
+
+  private ResultadoDeCriacao resolverColisaoDeCriacao(String texto, String chave) {
+    Optional<Captura> existente = repositorio.buscarPorChaveIdempotencia(chave);
+    if (existente.isPresent()) {
+      Captura captura = existente.get();
+      if (!captura.textoOriginal().equals(texto)) {
+        throw ErroDeDominio.conflito(
+            "A chave de idempotência já foi usada com outro texto de captura.");
+      }
+      return new ResultadoDeCriacao(detalhar(captura), false);
+    }
+    if (repositorio.buscarAberta().isPresent()) {
+      throw ErroDeDominio.conflito(
+          "Já existe um rascunho de captura aberto. Continue ou descarte o rascunho atual.");
+    }
+    throw ErroDeDominio.conflito(
+        "Não foi possível criar o rascunho de captura por uma alteração concorrente. Tente"
+            + " novamente.");
   }
 
   @Transactional(readOnly = true)
@@ -148,22 +182,36 @@ public class ServicoDeCaptura {
     return detalhar(captura);
   }
 
-  @Transactional
   public ResultadoDeConfirmacao confirmar(UUID capturaId, String chaveConfirmacao) {
     String chave = Captura.validarChave(chaveConfirmacao);
+    try {
+      return Objects.requireNonNull(
+          transacao.execute(status -> confirmarEmTransacao(capturaId, chave)));
+    } catch (DataIntegrityViolationException erro) {
+      return resolverColisaoDeConfirmacao(capturaId, chave);
+    }
+  }
+
+  private ResultadoDeConfirmacao confirmarEmTransacao(UUID capturaId, String chave) {
+    Optional<Captura> possivel = repositorio.buscarPorIdParaAtualizar(capturaId);
+    if (possivel.isEmpty()) {
+      if (repositorio.buscarConfirmacao(chave).isPresent()) {
+        throw ErroDeDominio.conflito("A chave de confirmação já foi utilizada em outra captura.");
+      }
+      throw ErroDeDominio.naoEncontrado("Captura não encontrada.");
+    }
+    Captura captura = possivel.get();
     Optional<ConfirmacaoDeCaptura> existente = repositorio.buscarConfirmacao(chave);
     if (existente.isPresent()) {
       ConfirmacaoDeCaptura confirmacao = existente.get();
       if (!confirmacao.capturaId().equals(capturaId)) {
         throw ErroDeDominio.conflito("A chave de confirmação já foi utilizada em outra captura.");
       }
-      List<ItemCriado> criados = repositorio.listarItensCriados(chave);
-      Optional<Captura> capturaAtual = repositorio.buscarPorId(capturaId);
-      @Nullable CapturaDetalhada restante =
-          capturaAtual.filter(Captura::aberta).map(this::detalhar).orElse(null);
-      return new ResultadoDeConfirmacao(capturaId, chave, criados, restante);
+      return montarReplay(capturaId, chave, captura);
     }
-    Captura captura = carregarAberta(capturaId);
+    if (!captura.aberta()) {
+      throw ErroDeDominio.conflito("A captura já foi confirmada e não pode ser editada.");
+    }
     CapturaDetalhada detalhada = detalhar(captura);
     List<ItemDeCaptura> prontosParaCriar =
         detalhada.itens().stream()
@@ -198,11 +246,39 @@ public class ServicoDeCaptura {
     return new ResultadoDeConfirmacao(capturaId, chave, criados, capturaRestante);
   }
 
+  private ResultadoDeConfirmacao resolverColisaoDeConfirmacao(UUID capturaId, String chave) {
+    Optional<ConfirmacaoDeCaptura> confirmacao = repositorio.buscarConfirmacao(chave);
+    if (confirmacao.isPresent()) {
+      if (!confirmacao.get().capturaId().equals(capturaId)) {
+        throw ErroDeDominio.conflito("A chave de confirmação já foi utilizada em outra captura.");
+      }
+      Optional<Captura> atual = repositorio.buscarPorId(capturaId);
+      if (atual.isPresent()) {
+        return montarReplay(capturaId, chave, atual.get());
+      }
+    }
+    Optional<Captura> atual = repositorio.buscarPorId(capturaId);
+    if (atual.isEmpty()) {
+      throw ErroDeDominio.naoEncontrado("Captura não encontrada.");
+    }
+    if (!atual.get().aberta()) {
+      throw ErroDeDominio.conflito("A captura já foi confirmada e não pode ser editada.");
+    }
+    throw ErroDeDominio.conflito(
+        "A captura foi alterada por outra operação. Recarregue e tente novamente.");
+  }
+
+  private ResultadoDeConfirmacao montarReplay(UUID capturaId, String chave, Captura capturaAtual) {
+    List<ItemCriado> criados = repositorio.listarItensCriados(chave);
+    @Nullable CapturaDetalhada restante = capturaAtual.aberta() ? detalhar(capturaAtual) : null;
+    return new ResultadoDeConfirmacao(capturaId, chave, criados, restante);
+  }
+
   @Transactional
   public void descartar(UUID capturaId) {
     Captura captura =
         repositorio
-            .buscarPorId(capturaId)
+            .buscarPorIdParaAtualizar(capturaId)
             .orElseThrow(() -> ErroDeDominio.naoEncontrado("Captura não encontrada."));
     if (!captura.aberta()) {
       throw ErroDeDominio.conflito("Apenas rascunhos abertos podem ser descartados.");
@@ -215,7 +291,7 @@ public class ServicoDeCaptura {
   private Captura carregarAberta(UUID capturaId) {
     Captura captura =
         repositorio
-            .buscarPorId(capturaId)
+            .buscarPorIdParaAtualizar(capturaId)
             .orElseThrow(() -> ErroDeDominio.naoEncontrado("Captura não encontrada."));
     if (!captura.aberta()) {
       throw ErroDeDominio.conflito("A captura já foi confirmada e não pode ser editada.");

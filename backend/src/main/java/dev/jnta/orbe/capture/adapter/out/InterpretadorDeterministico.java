@@ -30,13 +30,16 @@ import org.springframework.stereotype.Component;
 @Component
 public class InterpretadorDeterministico implements InterpretadorDeCaptura {
 
+  private static final int CASAMENTO_UNICODE = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
   private static final Pattern DURACAO =
       Pattern.compile("(?i)\\b(\\d+)\\s*(min|minutos?|h|horas?)\\b");
   private static final Pattern ESTUDO =
       Pattern.compile(
-          "(?i)\\b(estudar|estudo|ler|leitura|revisar|assistir|cap[ií]tulo|mat[eé]ria|"
-              + "estat[ií]stica|arquitetura|qu[ií]mica)\\b");
-  private static final Pattern AMBIGUO = Pattern.compile("(?i)\\b(talvez|acho que|n[aã]o sei)\\b");
+          "\\b(estudar|estudo|ler|leitura|revisar|assistir|cap[ií]tulo|mat[eé]ria|"
+              + "estat[ií]stica|arquitetura|qu[ií]mica)\\b",
+          CASAMENTO_UNICODE);
+  private static final Pattern AMBIGUO =
+      Pattern.compile("\\b(talvez|acho que|n[aã]o sei)\\b", CASAMENTO_UNICODE);
   private static final Pattern LETRA = Pattern.compile("\\p{L}");
   private static final Pattern ESPACOS = Pattern.compile("\\s+");
   private static final Pattern SEPARADORES = Pattern.compile("[\\n;]+");
@@ -59,11 +62,12 @@ public class InterpretadorDeterministico implements InterpretadorDeCaptura {
         estimativa = extrairMinutos(quantidade, unidade);
         Pattern alvo =
             Pattern.compile(
-                "(?i)\\b"
+                "\\b"
                     + Pattern.quote(quantidade)
                     + "\\s*"
                     + Pattern.quote(unidade)
-                    + "(?:\\s+de)?\\b");
+                    + "(?:\\s+de)?\\b",
+                CASAMENTO_UNICODE);
         titulo = alvo.matcher(titulo).replaceFirst(" ");
       }
       titulo = ESPACOS.matcher(titulo).replaceAll(" ").trim();

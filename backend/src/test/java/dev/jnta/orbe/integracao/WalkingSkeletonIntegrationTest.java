@@ -27,9 +27,18 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BiFunction;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -1059,6 +1068,201 @@ class WalkingSkeletonIntegrationTest {
   }
 
   @Test
+  void capturaReconhecePalavrasChaveAcentuadasEmMaiuscula() throws Exception {
+    SessaoAutenticada sessao = autenticar();
+
+    MvcResult criada =
+        mockMvc
+            .perform(
+                autenticada(
+                    post("/api/v1/capturas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                            "{\"texto\":\"ESTATÍSTICA básica; NÃO SEI se ligar para o banco\","
+                                + "\"chaveIdempotencia\":\"cap-maiusculas\"}"),
+                    sessao))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.itens.length()").value(2))
+            .andExpect(jsonPath("$.itens[0].tipo").value("estudo"))
+            .andExpect(jsonPath("$.itens[0].titulo").value("ESTATÍSTICA básica"))
+            .andExpect(jsonPath("$.itens[0].status").value("pendente_estudo"))
+            .andExpect(jsonPath("$.itens[1].tipo").value("tarefa"))
+            .andExpect(jsonPath("$.itens[1].origemAmbigua").value(true))
+            .andExpect(jsonPath("$.itens[1].status").value("pendente_revisao"))
+            .andReturn();
+    String capturaId =
+        com.jayway.jsonpath.JsonPath.read(criada.getResponse().getContentAsString(), "$.id");
+
+    mockMvc
+        .perform(
+            autenticada(
+                post("/api/v1/capturas/{id}/confirmar", capturaId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"chaveIdempotencia\":\"conf-maiusculas\"}"),
+                sessao))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.detail").value("Não há itens prontos para confirmar."));
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM tarefas", Integer.class)).isZero();
+  }
+
+  @Test
+  void capturaCriacaoEConfirmacaoConcorrentesSaoIdempotentesESem500() throws Exception {
+    List<SessaoAutenticada> sessoes =
+        List.of(autenticar(), autenticar(), autenticar(), autenticar());
+
+    List<MvcResult> criacoesMesmaChave =
+        executarConcorrente(
+            sessoes,
+            (indice, sessao) ->
+                autenticada(
+                    post("/api/v1/capturas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                            "{\"texto\":\"Enviar proposta\","
+                                + "\"chaveIdempotencia\":\"cap-concorrente\"}"),
+                    sessao));
+    assertThat(
+            criacoesMesmaChave.stream()
+                .map(resultado -> resultado.getResponse().getStatus())
+                .sorted()
+                .toList())
+        .containsExactly(200, 200, 200, 201);
+    Set<String> idsCriados =
+        criacoesMesmaChave.stream()
+            .map(resultado -> (String) com.jayway.jsonpath.JsonPath.read(corpo(resultado), "$.id"))
+            .collect(Collectors.toSet());
+    assertThat(idsCriados).hasSize(1);
+    String capturaId = idsCriados.iterator().next();
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM capture_capturas", Integer.class))
+        .isEqualTo(1);
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM capture_itens", Integer.class))
+        .isEqualTo(1);
+
+    List<MvcResult> confirmacoesMesmaChave =
+        executarConcorrente(
+            sessoes,
+            (indice, sessao) ->
+                autenticada(
+                    post("/api/v1/capturas/{id}/confirmar", capturaId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"chaveIdempotencia\":\"conf-concorrente\"}"),
+                    sessao));
+    assertThat(
+            confirmacoesMesmaChave.stream()
+                .map(resultado -> resultado.getResponse().getStatus())
+                .sorted()
+                .toList())
+        .containsExactly(200, 200, 200, 200);
+    Set<String> referenciasCriadas =
+        confirmacoesMesmaChave.stream()
+            .map(resultado ->
+                (String)
+                    com.jayway.jsonpath.JsonPath.read(
+                        corpo(resultado), "$.itensCriados[0].referenciaId"))
+            .collect(Collectors.toSet());
+    assertThat(referenciasCriadas).hasSize(1);
+    for (MvcResult resultado : confirmacoesMesmaChave) {
+      assertThat(
+              (List<?>)
+                  com.jayway.jsonpath.JsonPath.read(
+                      resultado.getResponse().getContentAsString(), "$.itensCriados"))
+          .hasSize(1);
+    }
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM tarefas", Integer.class)).isEqualTo(1);
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM capture_confirmacoes", Integer.class))
+        .isEqualTo(1);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT status FROM capture_capturas WHERE id = ?",
+                String.class,
+                UUID.fromString(capturaId)))
+        .isEqualTo("confirmada");
+
+    MvcResult segundoRascunho =
+        mockMvc
+            .perform(
+                autenticada(
+                    post("/api/v1/capturas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                            "{\"texto\":\"Ligar para o banco\","
+                                + "\"chaveIdempotencia\":\"cap-concorrente-2\"}"),
+                    sessoes.getFirst()))
+            .andExpect(status().isCreated())
+            .andReturn();
+    String segundaCapturaId =
+        com.jayway.jsonpath.JsonPath.read(
+            segundoRascunho.getResponse().getContentAsString(), "$.id");
+
+    List<MvcResult> confirmacoesChavesDistintas =
+        executarConcorrente(
+            sessoes,
+            (indice, sessao) ->
+                autenticada(
+                    post("/api/v1/capturas/{id}/confirmar", segundaCapturaId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"chaveIdempotencia\":\"conf-distinta-" + indice + "\"}"),
+                    sessao));
+    assertThat(
+            confirmacoesChavesDistintas.stream()
+                .map(resultado -> resultado.getResponse().getStatus())
+                .sorted()
+                .toList())
+        .containsExactly(200, 409, 409, 409);
+    for (MvcResult resultado : confirmacoesChavesDistintas) {
+      if (resultado.getResponse().getStatus() == 409) {
+        assertThat(resultado.getResponse().getContentType())
+            .startsWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        assertThat(
+                (Integer)
+                    com.jayway.jsonpath.JsonPath.read(
+                        resultado.getResponse().getContentAsString(), "$.status"))
+            .isEqualTo(409);
+      }
+    }
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM tarefas", Integer.class)).isEqualTo(2);
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM capture_confirmacoes", Integer.class))
+        .isEqualTo(2);
+
+    List<MvcResult> criacoesChavesDistintas =
+        executarConcorrente(
+            sessoes,
+            (indice, sessao) ->
+                autenticada(
+                    post("/api/v1/capturas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                            "{\"texto\":\"Enviar relatório\","
+                                + "\"chaveIdempotencia\":\"cap-rascunho-"
+                                + indice
+                                + "\"}"),
+                    sessao));
+    assertThat(
+            criacoesChavesDistintas.stream()
+                .map(resultado -> resultado.getResponse().getStatus())
+                .sorted()
+                .toList())
+        .containsExactly(201, 409, 409, 409);
+    for (MvcResult resultado : criacoesChavesDistintas) {
+      if (resultado.getResponse().getStatus() == 409) {
+        assertThat(resultado.getResponse().getContentType())
+            .startsWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        assertThat(
+                (Integer)
+                    com.jayway.jsonpath.JsonPath.read(
+                        resultado.getResponse().getContentAsString(), "$.status"))
+            .isEqualTo(409);
+      }
+    }
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM capture_capturas", Integer.class))
+        .isEqualTo(3);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM capture_capturas WHERE status = 'aberta'", Integer.class))
+        .isEqualTo(1);
+  }
+
+  @Test
   void openApiPublicadoContemRotasDeTasksEFoco() throws Exception {
     mockMvc
         .perform(get("/v3/api-docs"))
@@ -1199,6 +1403,47 @@ class WalkingSkeletonIntegrationTest {
         .session(sessao.sessao())
         .cookie(sessao.csrf())
         .header("X-XSRF-TOKEN", sessao.csrf().getValue());
+  }
+
+  private static String corpo(MvcResult resultado) {
+    try {
+      return resultado.getResponse().getContentAsString();
+    } catch (java.io.UnsupportedEncodingException erro) {
+      throw new IllegalStateException(erro);
+    }
+  }
+
+  private List<MvcResult> executarConcorrente(
+      List<SessaoAutenticada> sessoes,
+      BiFunction<Integer, SessaoAutenticada, MockHttpServletRequestBuilder> construtor)
+      throws Exception {
+    ExecutorService executor = Executors.newFixedThreadPool(sessoes.size());
+    CountDownLatch prontos = new CountDownLatch(sessoes.size());
+    CountDownLatch liberar = new CountDownLatch(1);
+    try {
+      List<Future<MvcResult>> futuros = new ArrayList<>();
+      for (int indice = 0; indice < sessoes.size(); indice++) {
+        final int posicao = indice;
+        final SessaoAutenticada sessao = sessoes.get(indice);
+        futuros.add(
+            executor.submit(() -> {
+              prontos.countDown();
+              if (!liberar.await(10, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Tempo esgotado aguardando início concorrente.");
+              }
+              return mockMvc.perform(construtor.apply(posicao, sessao)).andReturn();
+            }));
+      }
+      assertThat(prontos.await(10, TimeUnit.SECONDS)).isTrue();
+      liberar.countDown();
+      List<MvcResult> resultados = new ArrayList<>();
+      for (Future<MvcResult> futuro : futuros) {
+        resultados.add(futuro.get(20, TimeUnit.SECONDS));
+      }
+      return resultados;
+    } finally {
+      executor.shutdownNow();
+    }
   }
 
   private SessaoAutenticada autenticar() throws Exception {
