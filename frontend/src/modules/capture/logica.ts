@@ -8,8 +8,6 @@ export function rotuloStatus(status: StatusItemCaptura): string {
       return 'Pendente · possível duplicata';
     case 'pendente_revisao':
       return 'Pendente · revisar interpretação';
-    case 'pendente_estudo':
-      return 'Pendente · estudos no próximo recorte';
     case 'invalido':
       return 'Inválido';
   }
@@ -26,7 +24,7 @@ export function classeBadgeStatus(status: StatusItemCaptura): string {
 }
 
 function itemPronto(item: Pick<ItemCaptura, 'tipo' | 'status'>): boolean {
-  return item.tipo === 'tarefa' && item.status === 'pronto';
+  return item.status === 'pronto';
 }
 
 export function contarProntos(itens: Array<Pick<ItemCaptura, 'tipo' | 'status'>>): number {

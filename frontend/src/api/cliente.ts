@@ -3,8 +3,12 @@ import {
   CapturasApi,
   Configuration,
   EditarItemCapturaRequisicaoTipoEnum,
+  EncerrarSessaoEstudoRequisicaoDecisaoConclusaoEnum,
+  EncerrarSessaoEstudoRequisicaoDificuldadeEnum,
+  EstudosApi,
   FocoApi,
   HojeApi,
+  MoverItemEstudoRequisicaoDirecaoEnum,
   ResponseError,
   TarefasApi,
 } from './generated';
@@ -13,14 +17,19 @@ import type {
   CompromissoResposta,
   ConfirmacaoResposta,
   DescobertaResposta,
+  EstudosResposta,
   HojeResposta,
   IndicadoresResposta,
   IntervaloResposta,
   ItemCapturaResposta,
+  ItemEstudoResposta,
   ProblemDetails,
   ProximaTarefaResposta,
   ProximoCompromissoResposta,
   RegistroDescobertaResposta,
+  SessaoEstudoEmAndamentoResposta,
+  SessaoEstudoEncerradaResposta,
+  SessaoEstudoResposta,
   SessaoFocoResposta,
   SessaoHistoricoResposta,
   TarefaResposta,
@@ -30,21 +39,32 @@ import type {
   Compromisso,
   ConfirmacaoCaptura,
   CriarCompromissoEntrada,
+  CriarEstudoEntrada,
+  DecisaoConclusao,
   Descoberta,
+  DificuldadeEstudo,
   EditarItemCapturaEntrada,
+  EncerrarSessaoEstudoEntrada,
+  EstudosLeitura,
   HojeLeitura,
   IndicadoresHoje,
   Intervalo,
   ItemCaptura,
   ItemCriado,
+  ItemEstudo,
   ProximaTarefa,
   ProximoCompromisso,
   RegistroDescoberta,
+  ResumoEstudo,
   SessaoAtiva,
+  SessaoEstudo,
+  SessaoEstudoEmAndamento,
+  SessaoEstudoEncerrada,
   SessaoFoco,
   SessaoHistorico,
   SessaoUsuario,
   StatusItemCaptura,
+  StatusItemEstudo,
   StatusSessao,
   StatusTarefa,
   Tarefa,
@@ -105,6 +125,7 @@ const apiTarefas = new TarefasApi(configuracao);
 const apiFoco = new FocoApi(configuracao);
 const apiHoje = new HojeApi(configuracao);
 const apiCapturas = new CapturasApi(configuracao);
+const apiEstudos = new EstudosApi(configuracao);
 
 async function comoErroDaApi(erro: unknown): Promise<ErroDaApi> {
   if (erro instanceof ErroDaApi) return erro;
@@ -433,7 +454,6 @@ function statusItemCapturaDe(valor: string | null | undefined): StatusItemCaptur
     valor === 'pronto' ||
     valor === 'pendente_duplicata' ||
     valor === 'pendente_revisao' ||
-    valor === 'pendente_estudo' ||
     valor === 'invalido'
   ) {
     return valor;
@@ -576,5 +596,222 @@ export function confirmarCaptura(
 export async function descartarCaptura(capturaId: string): Promise<void> {
   await executar(async () => {
     await apiCapturas.descartarCaptura({ id: capturaId });
+  });
+}
+
+function statusItemEstudoDe(valor: string | null | undefined): StatusItemEstudo {
+  if (valor === 'na_fila' || valor === 'em_foco' || valor === 'concluido') return valor;
+  throw new Error('Resposta da API com status de item de estudo inválido.');
+}
+
+function decisaoConclusaoDe(valor: string | null | undefined): DecisaoConclusao {
+  if (valor === 'nao_informar' || valor === 'concluir' || valor === 'continua') return valor;
+  throw new Error('Resposta da API com decisão de conclusão inválida.');
+}
+
+function dificuldadeEstudoDe(valor: string | null | undefined): DificuldadeEstudo | null {
+  if (valor === null || valor === undefined) return null;
+  if (valor === 'tranquila' || valor === 'alguma_dificuldade' || valor === 'dificil') return valor;
+  throw new Error('Resposta da API com dificuldade de estudo inválida.');
+}
+
+function dataLocalDeIso(iso: string): Date {
+  const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (partes === null) {
+    throw new Error(`Data local inválida: ${iso}`);
+  }
+  const ano = Number(partes[1]);
+  const mes = Number(partes[2]);
+  const dia = Number(partes[3]);
+  const data = new Date(0);
+  data.setFullYear(ano, mes - 1, dia);
+  data.setHours(0, 0, 0, 0);
+  if (data.getFullYear() !== ano || data.getMonth() !== mes - 1 || data.getDate() !== dia) {
+    throw new Error(`Data local inválida: ${iso}`);
+  }
+  return data;
+}
+
+function dataLocalOuNula(valor: Date | null | undefined, campo: string): string | null {
+  if (valor === null || valor === undefined) return null;
+  return exigirDataLocalIso(valor, campo);
+}
+
+function dataLocalParaEnvio(iso: string | null): Date | null {
+  return iso === null ? null : dataLocalDeIso(iso);
+}
+
+function mapearSessaoEstudo(resposta: SessaoEstudoResposta): SessaoEstudo {
+  return {
+    sessaoFocoId: exigirTexto(resposta.sessaoFocoId, 'sessaoEstudo.sessaoFocoId'),
+    iniciadaEm: exigirData(resposta.iniciadaEm, 'sessaoEstudo.iniciadaEm'),
+    encerradaEm: exigirData(resposta.encerradaEm, 'sessaoEstudo.encerradaEm'),
+    duracaoTrabalhadaMs: exigirNumero(
+      resposta.duracaoTrabalhadaMs,
+      'sessaoEstudo.duracaoTrabalhadaMs',
+    ),
+    decisaoConclusao: decisaoConclusaoDe(resposta.decisaoConclusao),
+    dificuldade: dificuldadeEstudoDe(resposta.dificuldade),
+  };
+}
+
+function mapearItemEstudo(resposta: ItemEstudoResposta): ItemEstudo {
+  return {
+    id: exigirTexto(resposta.id, 'estudo.id'),
+    tarefaId: exigirTexto(resposta.tarefaId, 'estudo.tarefaId'),
+    titulo: exigirTexto(resposta.titulo, 'estudo.titulo'),
+    estimativaMinutos: resposta.estimativaMinutos ?? null,
+    referenciaUrl: resposta.referenciaUrl ?? null,
+    posicao: exigirNumero(resposta.posicao, 'estudo.posicao'),
+    status: statusItemEstudoDe(resposta.status),
+    proximaRevisao: dataLocalOuNula(resposta.proximaRevisao, 'estudo.proximaRevisao'),
+    criadoEm: exigirData(resposta.criadoEm, 'estudo.criadoEm'),
+    atualizadoEm: exigirData(resposta.atualizadoEm, 'estudo.atualizadoEm'),
+    versao: exigirNumero(resposta.versao, 'estudo.versao'),
+    totalSessoes: exigirNumero(resposta.totalSessoes, 'estudo.totalSessoes'),
+    totalDuracaoMs: exigirNumero(resposta.totalDuracaoMs, 'estudo.totalDuracaoMs'),
+    sessoes: resposta.sessoes.map(mapearSessaoEstudo),
+  };
+}
+
+function mapearEstudos(resposta: EstudosResposta): EstudosLeitura {
+  const resumo: ResumoEstudo = {
+    totalSessoes: exigirNumero(resposta.resumo.totalSessoes, 'estudos.resumo.totalSessoes'),
+    totalDuracaoMs: exigirNumero(resposta.resumo.totalDuracaoMs, 'estudos.resumo.totalDuracaoMs'),
+  };
+  return {
+    itens: resposta.itens.map(mapearItemEstudo),
+    resumo,
+  };
+}
+
+function mapearSessaoEstudoEmAndamento(
+  resposta: SessaoEstudoEmAndamentoResposta,
+): SessaoEstudoEmAndamento {
+  const status = resposta.statusSessao;
+  if (status !== 'ativa' && status !== 'pausada') {
+    throw new Error('Resposta da API com status de sessão de estudo inválido.');
+  }
+  return {
+    itemId: exigirTexto(resposta.itemId, 'sessaoEstudo.itemId'),
+    itemTitulo: exigirTexto(resposta.itemTitulo, 'sessaoEstudo.itemTitulo'),
+    sessaoFocoId: exigirTexto(resposta.sessaoFocoId, 'sessaoEstudo.sessaoFocoId'),
+    statusSessao: status,
+    iniciadaEm: exigirData(resposta.iniciadaEm, 'sessaoEstudo.iniciadaEm'),
+    duracaoTrabalhadaMs: exigirNumero(
+      resposta.duracaoTrabalhadaMs,
+      'sessaoEstudo.duracaoTrabalhadaMs',
+    ),
+  };
+}
+
+function mapearSessaoEstudoEncerrada(
+  resposta: SessaoEstudoEncerradaResposta,
+): SessaoEstudoEncerrada {
+  return {
+    item: mapearItemEstudo(resposta.item),
+    sessao: mapearSessaoEstudo(resposta.sessao),
+  };
+}
+
+export function listarEstudos(): Promise<EstudosLeitura> {
+  return executar(async () => mapearEstudos(await apiEstudos.listarEstudos()));
+}
+
+export function criarEstudo(entrada: CriarEstudoEntrada): Promise<ItemEstudo> {
+  return executar(async () => {
+    const resposta = await apiEstudos.criarEstudo({
+      criarItemEstudoRequisicao: {
+        titulo: entrada.titulo,
+        estimativaMinutos: entrada.estimativaMinutos,
+        referenciaUrl: entrada.referenciaUrl,
+        proximaRevisao: dataLocalParaEnvio(entrada.proximaRevisao),
+      },
+    });
+    return mapearItemEstudo(resposta);
+  });
+}
+
+export function moverEstudo(id: string, direcao: 'cima' | 'baixo'): Promise<EstudosLeitura> {
+  return executar(async () => {
+    const resposta = await apiEstudos.moverEstudo({
+      id,
+      moverItemEstudoRequisicao: {
+        direcao:
+          direcao === 'cima'
+            ? MoverItemEstudoRequisicaoDirecaoEnum.cima
+            : MoverItemEstudoRequisicaoDirecaoEnum.baixo,
+      },
+    });
+    return mapearEstudos(resposta);
+  });
+}
+
+export async function removerEstudo(id: string): Promise<void> {
+  await executar(async () => {
+    await apiEstudos.removerEstudo({ id });
+  });
+}
+
+export function restaurarEstudo(id: string): Promise<ItemEstudo> {
+  return executar(async () => mapearItemEstudo(await apiEstudos.restaurarEstudo({ id })));
+}
+
+export function reabrirEstudo(id: string): Promise<ItemEstudo> {
+  return executar(async () => mapearItemEstudo(await apiEstudos.reabrirEstudo({ id })));
+}
+
+export function iniciarSessaoEstudo(id: string): Promise<SessaoEstudoEmAndamento> {
+  return executar(async () =>
+    mapearSessaoEstudoEmAndamento(await apiEstudos.iniciarSessaoEstudo({ id })),
+  );
+}
+
+export function pausarSessaoEstudo(
+  id: string,
+  sessaoFocoId: string,
+): Promise<SessaoEstudoEmAndamento> {
+  return executar(async () =>
+    mapearSessaoEstudoEmAndamento(await apiEstudos.pausarSessaoEstudo({ id, sessaoFocoId })),
+  );
+}
+
+export function retomarSessaoEstudo(
+  id: string,
+  sessaoFocoId: string,
+): Promise<SessaoEstudoEmAndamento> {
+  return executar(async () =>
+    mapearSessaoEstudoEmAndamento(await apiEstudos.retomarSessaoEstudo({ id, sessaoFocoId })),
+  );
+}
+
+export function encerrarSessaoEstudo(
+  id: string,
+  sessaoFocoId: string,
+  entrada: EncerrarSessaoEstudoEntrada,
+): Promise<SessaoEstudoEncerrada> {
+  return executar(async () => {
+    const resposta = await apiEstudos.encerrarSessaoEstudo({
+      id,
+      sessaoFocoId,
+      encerrarSessaoEstudoRequisicao: {
+        decisaoConclusao:
+          entrada.decisaoConclusao === 'concluir'
+            ? EncerrarSessaoEstudoRequisicaoDecisaoConclusaoEnum.concluir
+            : entrada.decisaoConclusao === 'continua'
+              ? EncerrarSessaoEstudoRequisicaoDecisaoConclusaoEnum.continua
+              : EncerrarSessaoEstudoRequisicaoDecisaoConclusaoEnum.nao_informar,
+        dificuldade:
+          entrada.dificuldade === 'tranquila'
+            ? EncerrarSessaoEstudoRequisicaoDificuldadeEnum.tranquila
+            : entrada.dificuldade === 'alguma_dificuldade'
+              ? EncerrarSessaoEstudoRequisicaoDificuldadeEnum.alguma_dificuldade
+              : entrada.dificuldade === 'dificil'
+                ? EncerrarSessaoEstudoRequisicaoDificuldadeEnum.dificil
+                : null,
+        proximaRevisao: dataLocalParaEnvio(entrada.proximaRevisao),
+      },
+    });
+    return mapearSessaoEstudoEncerrada(resposta);
   });
 }

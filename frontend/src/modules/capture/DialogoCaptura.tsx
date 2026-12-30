@@ -504,6 +504,7 @@ export function DialogoCaptura({ aberto, aoFechar, aoAnunciar }: Props) {
       setRecuperado(false);
       setEtapa('confirmado');
       void cliente.invalidateQueries({ queryKey: chaves.tarefas });
+      void cliente.invalidateQueries({ queryKey: chaves.estudos });
       void cliente.invalidateQueries({ queryKey: chaves.hoje });
       const total = resposta.itensCriados.length;
       anunciar(`${total} ${total === 1 ? 'item criado' : 'itens criados'}.`);

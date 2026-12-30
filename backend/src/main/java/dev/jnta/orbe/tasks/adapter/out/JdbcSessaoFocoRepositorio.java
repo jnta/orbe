@@ -104,6 +104,20 @@ public class JdbcSessaoFocoRepositorio implements SessaoFocoRepositorio {
   }
 
   @Override
+  public List<SessaoFoco> listarEncerradasPorTarefa(UUID tarefaId) {
+    List<CabecalhoSessao> cabecalhos =
+        jdbc.sql(
+                "SELECT "
+                    + COLUNAS_SESSAO
+                    + " FROM sessoes_foco WHERE status = 'encerrada' AND tarefa_id = :tarefaId"
+                    + " ORDER BY encerrada_em ASC, iniciada_em ASC, id ASC")
+            .param("tarefaId", tarefaId)
+            .query(JdbcSessaoFocoRepositorio::mapearCabecalho)
+            .list();
+    return cabecalhos.stream().map(this::montar).toList();
+  }
+
+  @Override
   public List<SessaoFoco> listarTodas() {
     List<CabecalhoSessao> cabecalhos =
         jdbc.sql("SELECT " + COLUNAS_SESSAO + " FROM sessoes_foco ORDER BY iniciada_em ASC, id ASC")

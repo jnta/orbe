@@ -46,6 +46,17 @@ public class ServicoTarefas {
   }
 
   @Transactional
+  public Tarefa reabrir(UUID id) {
+    Tarefa tarefa = buscar(id);
+    if (tarefa.status() == StatusTarefa.ABERTA) {
+      return tarefa;
+    }
+    Tarefa reaberta = tarefa.reabrir(relogio.instant());
+    tarefas.atualizar(reaberta, tarefa.versao());
+    return reaberta;
+  }
+
+  @Transactional
   public Tarefa concluir(UUID id) {
     Tarefa tarefa = buscar(id);
     if (tarefa.status() == StatusTarefa.CONCLUIDA) {

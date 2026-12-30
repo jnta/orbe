@@ -94,6 +94,21 @@ public class ServicoFoco {
   }
 
   @Transactional(readOnly = true)
+  public Optional<SessaoEmAndamento> buscar(UUID sessaoId) {
+    return sessoes
+        .buscarPorId(sessaoId)
+        .map(sessao -> emAndamento(sessao, tituloDaTarefa(sessao.tarefaId())));
+  }
+
+  @Transactional(readOnly = true)
+  public List<SessaoEmAndamento> encerradasDaTarefa(UUID tarefaId) {
+    String titulo = tituloDaTarefa(tarefaId);
+    return sessoes.listarEncerradasPorTarefa(tarefaId).stream()
+        .map(sessao -> emAndamento(sessao, titulo))
+        .toList();
+  }
+
+  @Transactional(readOnly = true)
   public List<SessaoHistorico> historico() {
     Map<UUID, String> titulos =
         tarefas.listar().stream()

@@ -8,7 +8,7 @@ import java.util.UUID;
 public record ItemCriadoResposta(
     @Schema(
             requiredMode = Schema.RequiredMode.REQUIRED,
-            description = "Tipo do item criado: tarefa.",
+            description = "Tipo do item criado: tarefa ou estudo.",
             allowableValues = {"tarefa", "estudo"})
         String tipo,
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String titulo,

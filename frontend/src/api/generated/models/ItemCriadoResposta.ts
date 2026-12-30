@@ -2,7 +2,7 @@
 /* eslint-disable */
 /**
  * Orbe API
- * Contrato público do Orbe (Tasks/Focus, Hoje e Captura textual). Sessão em cookie HttpOnly; mutações exigem token CSRF no cabeçalho X-XSRF-TOKEN.
+ * Contrato público do Orbe (Tasks/Focus, Hoje, Captura textual e Estudos). Sessão em cookie HttpOnly; mutações exigem token CSRF no cabeçalho X-XSRF-TOKEN.
  *
  * The version of the OpenAPI document: v1
  * 
@@ -20,7 +20,7 @@ import { mapValues } from '../runtime';
  */
 export interface ItemCriadoResposta {
     /**
-     * Tipo do item criado: tarefa.
+     * Tipo do item criado: tarefa ou estudo.
      */
     tipo: ItemCriadoRespostaTipoEnum;
     /**

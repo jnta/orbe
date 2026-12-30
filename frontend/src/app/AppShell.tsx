@@ -9,6 +9,7 @@ import {
   Botao,
   BotaoIcone,
   IconeHoje,
+  IconeLivro,
   IconeMais,
   IconePainel,
   IconeSair,
@@ -125,7 +126,13 @@ export function AppShell({ usuario, children }: Props) {
     if (caminhoAnteriorRef.current === caminho) return undefined;
     caminhoAnteriorRef.current = caminho;
     const rotulo =
-      caminho === '/' ? 'Hoje' : caminho === '/tasks' ? 'Tasks' : 'Página não encontrada';
+      caminho === '/'
+        ? 'Hoje'
+        : caminho === '/tasks'
+          ? 'Tasks'
+          : caminho === '/estudos'
+            ? 'Estudos'
+            : 'Página não encontrada';
     setAnuncioRota(`Página ${rotulo}`);
     if (document.querySelector('dialog[open]') !== null) return undefined;
     const id = window.setTimeout(() => {
@@ -164,6 +171,7 @@ export function AppShell({ usuario, children }: Props) {
 
   const caminhoAtivoHoje = caminho === '/';
   const caminhoAtivoTasks = caminho === '/tasks';
+  const caminhoAtivoEstudos = caminho === '/estudos';
   const rotuloSair = usuario !== null ? `Sair da conta de ${usuario}` : 'Sair da conta';
 
   function renderBotaoCaptura(
@@ -227,6 +235,16 @@ export function AppShell({ usuario, children }: Props) {
           <span className="shell__link-texto">Hoje</span>
         </Link>
         <Link
+          to="/estudos"
+          className={caminhoAtivoEstudos ? 'shell__link shell__link--ativo' : 'shell__link'}
+          aria-label="Estudos"
+          aria-current={caminhoAtivoEstudos ? 'page' : undefined}
+          title="Estudos"
+        >
+          <IconeLivro />
+          <span className="shell__link-texto">Estudos</span>
+        </Link>
+        <Link
           to="/tasks"
           className={caminhoAtivoTasks ? 'shell__link shell__link--ativo' : 'shell__link'}
           aria-label="Tasks"
@@ -259,7 +277,7 @@ export function AppShell({ usuario, children }: Props) {
   return (
     <div
       className={recolhida ? 'shell shell--recolhida' : 'shell'}
-      data-orbe="global"
+      data-orbe={caminhoAtivoEstudos ? 'learn' : 'global'}
       data-density="operational"
     >
       <a className="skip-link" href="#conteudo">

@@ -11,6 +11,11 @@ import dev.jnta.orbe.capture.domain.ItemDeCaptura;
 import dev.jnta.orbe.capture.domain.ItemInterpretado;
 import dev.jnta.orbe.capture.domain.TipoItemCaptura;
 import dev.jnta.orbe.shared.ErroDeDominio;
+import dev.jnta.orbe.study.ComandosDeEstudos;
+import dev.jnta.orbe.study.ConsultasDeEstudos;
+import dev.jnta.orbe.study.EstudoResumo;
+import dev.jnta.orbe.study.ItemEstudoCriado;
+import dev.jnta.orbe.study.NovoItemDeEstudo;
 import dev.jnta.orbe.tasks.ComandosDeTasks;
 import dev.jnta.orbe.tasks.ConsultasDeTasks;
 import dev.jnta.orbe.tasks.TarefaResumo;
@@ -31,7 +36,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Casos de uso da Captura textual global: rascunho persistido, revisão de itens, confirmação
- * explícita e idempotente e descarte. Só acessa {@code tasks} pela API pública do pacote base.
+ * explícita e idempotente e descarte. Só acessa {@code tasks} e {@code study} pela API pública dos
+ * pacotes base.
  *
  * <p>Concorrência: criação e confirmação rodam em {@link TransactionTemplate} para que colisões de
  * chave única/índice de rascunho aberto sejam tratadas fora da transação abortada (reconsulta por
@@ -45,6 +51,8 @@ public class ServicoDeCaptura {
   private final InterpretadorDeCaptura interpretador;
   private final ConsultasDeTasks consultasDeTasks;
   private final ComandosDeTasks comandosDeTasks;
+  private final ConsultasDeEstudos consultasDeEstudos;
+  private final ComandosDeEstudos comandosDeEstudos;
   private final Clock relogio;
   private final TransactionTemplate transacao;
 
@@ -53,12 +61,16 @@ public class ServicoDeCaptura {
       InterpretadorDeCaptura interpretador,
       ConsultasDeTasks consultasDeTasks,
       ComandosDeTasks comandosDeTasks,
+      ConsultasDeEstudos consultasDeEstudos,
+      ComandosDeEstudos comandosDeEstudos,
       Clock relogio,
       PlatformTransactionManager gerenciadorTransacoes) {
     this.repositorio = repositorio;
     this.interpretador = interpretador;
     this.consultasDeTasks = consultasDeTasks;
     this.comandosDeTasks = comandosDeTasks;
+    this.consultasDeEstudos = consultasDeEstudos;
+    this.comandosDeEstudos = comandosDeEstudos;
     this.relogio = relogio;
     this.transacao = new TransactionTemplate(gerenciadorTransacoes);
   }
@@ -215,7 +227,6 @@ public class ServicoDeCaptura {
     CapturaDetalhada detalhada = detalhar(captura);
     List<ItemDeCaptura> prontosParaCriar =
         detalhada.itens().stream()
-            .filter(item -> item.item().tipo() == TipoItemCaptura.TAREFA)
             .filter(item -> item.avaliacao().pronto())
             .map(CapturaDetalhada.ItemAvaliado::item)
             .sorted(Comparator.comparingInt(ItemDeCaptura::ordem))
@@ -229,10 +240,21 @@ public class ServicoDeCaptura {
     List<ItemCriado> criados = new ArrayList<>();
     int ordemCriado = 0;
     for (ItemDeCaptura item : prontosParaCriar) {
-      TarefaResumo criada = comandosDeTasks.criarTarefa(item.tituloLimpo());
-      ItemCriado itemCriado =
-          new ItemCriado(
-              ordemCriado++, TipoItemCaptura.TAREFA, criada.titulo(), criada.id(), agora);
+      ItemCriado itemCriado;
+      if (item.tipo() == TipoItemCaptura.ESTUDO) {
+        ItemEstudoCriado criado =
+            comandosDeEstudos.criarItem(
+                new NovoItemDeEstudo(
+                    item.tituloLimpo(), item.estimativaMinutos(), item.referenciaUrl(), null));
+        itemCriado =
+            new ItemCriado(
+                ordemCriado++, TipoItemCaptura.ESTUDO, criado.titulo(), criado.id(), agora);
+      } else {
+        TarefaResumo criada = comandosDeTasks.criarTarefa(item.tituloLimpo());
+        itemCriado =
+            new ItemCriado(
+                ordemCriado++, TipoItemCaptura.TAREFA, criada.titulo(), criada.id(), agora);
+      }
       repositorio.inserirItemCriado(chave, itemCriado);
       criados.add(itemCriado);
     }
@@ -311,17 +333,23 @@ public class ServicoDeCaptura {
 
   private CapturaDetalhada detalharComItens(Captura captura, List<ItemDeCaptura> itens) {
     List<String> titulosTarefasExistentes = new ArrayList<>();
+    List<String> titulosEstudosExistentes = new ArrayList<>();
     for (ItemDeCaptura item : itens) {
       if (!item.tituloLimpo().isEmpty()) {
         consultasDeTasks
             .buscarPorTituloSemelhante(item.tituloLimpo())
             .map(TarefaResumo::titulo)
             .ifPresent(titulosTarefasExistentes::add);
+        consultasDeEstudos
+            .buscarPorTituloSemelhante(item.tituloLimpo())
+            .map(EstudoResumo::titulo)
+            .ifPresent(titulosEstudosExistentes::add);
       }
     }
     List<CapturaDetalhada.ItemAvaliado> avaliados = new ArrayList<>();
     for (ItemDeCaptura item : itens) {
-      AvaliacaoDeItem avaliacao = AvaliadorDeItens.avaliar(item, itens, titulosTarefasExistentes);
+      AvaliacaoDeItem avaliacao =
+          AvaliadorDeItens.avaliar(item, itens, titulosTarefasExistentes, titulosEstudosExistentes);
       avaliados.add(new CapturaDetalhada.ItemAvaliado(item, avaliacao));
     }
     return new CapturaDetalhada(captura, avaliados);

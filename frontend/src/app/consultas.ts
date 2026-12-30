@@ -1,5 +1,6 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import {
+  listarEstudos,
   listarHistorico,
   listarTarefas,
   obterHoje,
@@ -15,6 +16,7 @@ export const chaves = {
   focoHistorico: ['foco', 'historico'] as const,
   hoje: ['hoje'] as const,
   capturaRascunho: ['captura', 'rascunho'] as const,
+  estudos: ['estudos'] as const,
 };
 
 export const opcoesSessao = queryOptions({
@@ -53,4 +55,11 @@ export const opcoesRascunhoCaptura = queryOptions({
   queryKey: chaves.capturaRascunho,
   queryFn: obterRascunhoCaptura,
   retry: false,
+});
+
+export const opcoesEstudos = queryOptions({
+  queryKey: chaves.estudos,
+  queryFn: listarEstudos,
+  retry: false,
+  staleTime: 0,
 });

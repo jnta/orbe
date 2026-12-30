@@ -43,6 +43,14 @@ public record Tarefa(
     return new Tarefa(id, titulo, StatusTarefa.ABERTA, agora, agora, 0);
   }
 
+  public Tarefa reabrir(Instant agora) {
+    Objects.requireNonNull(agora, "agora");
+    if (status == StatusTarefa.ABERTA) {
+      return this;
+    }
+    return new Tarefa(id, titulo, StatusTarefa.ABERTA, criadaEm, agora, versao + 1);
+  }
+
   public Tarefa concluir(Instant agora) {
     Objects.requireNonNull(agora, "agora");
     if (status == StatusTarefa.CONCLUIDA) {

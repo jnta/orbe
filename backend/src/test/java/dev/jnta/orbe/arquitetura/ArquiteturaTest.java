@@ -86,13 +86,56 @@ class ArquiteturaTest {
           .resideInAPackage("dev.jnta.orbe.today..");
 
   @ArchTest
-  static final ArchRule tasksNaoDependeDeTodayNemDeCapture =
+  static final ArchRule tasksNaoDependeDeTodayNemDeCaptureNemDeStudy =
       noClasses()
           .that()
           .resideInAPackage("dev.jnta.orbe.tasks..")
           .should()
           .dependOnClassesThat()
+          .resideInAnyPackage(
+              "dev.jnta.orbe.today..", "dev.jnta.orbe.capture..", "dev.jnta.orbe.study..");
+
+  @ArchTest
+  static final ArchRule studySoUsaApiPublicaDeTasks =
+      noClasses()
+          .that()
+          .resideInAPackage("dev.jnta.orbe.study..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "dev.jnta.orbe.tasks.application..",
+              "dev.jnta.orbe.tasks.domain..",
+              "dev.jnta.orbe.tasks.adapter..");
+
+  @ArchTest
+  static final ArchRule studyNaoDependeDeTodayNemDeCapture =
+      noClasses()
+          .that()
+          .resideInAPackage("dev.jnta.orbe.study..")
+          .should()
+          .dependOnClassesThat()
           .resideInAnyPackage("dev.jnta.orbe.today..", "dev.jnta.orbe.capture..");
+
+  @ArchTest
+  static final ArchRule captureSoUsaApiPublicaDeStudy =
+      noClasses()
+          .that()
+          .resideInAPackage("dev.jnta.orbe.capture..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "dev.jnta.orbe.study.application..",
+              "dev.jnta.orbe.study.domain..",
+              "dev.jnta.orbe.study.adapter..");
+
+  @ArchTest
+  static final ArchRule todayNaoDependeDeStudy =
+      noClasses()
+          .that()
+          .resideInAPackage("dev.jnta.orbe.today..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("dev.jnta.orbe.study..");
 
   @ArchTest
   static final ArchRule todayNaoDependeDeCapture =

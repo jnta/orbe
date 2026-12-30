@@ -4,6 +4,7 @@ import dev.jnta.orbe.tasks.ComandosDeTasks;
 import dev.jnta.orbe.tasks.ConsultasDeTasks;
 import dev.jnta.orbe.tasks.FocoDiario;
 import dev.jnta.orbe.tasks.TarefaAbertaResumo;
+import dev.jnta.orbe.tasks.TarefaDetalhe;
 import dev.jnta.orbe.tasks.TarefaResumo;
 import dev.jnta.orbe.tasks.application.port.out.SessaoFocoRepositorio;
 import dev.jnta.orbe.tasks.application.port.out.TarefaRepositorio;
@@ -17,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -97,9 +99,32 @@ public class ServicoConsultasDeTasks implements ConsultasDeTasks, ComandosDeTask
   }
 
   @Override
+  @Transactional(readOnly = true)
+  public Optional<TarefaDetalhe> buscarTarefa(UUID id) {
+    Objects.requireNonNull(id, "id");
+    return tarefas
+        .buscarPorId(id)
+        .map(tarefa -> new TarefaDetalhe(tarefa.id(), tarefa.titulo(), tarefa.status().valor()));
+  }
+
+  @Override
   @Transactional
   public TarefaResumo criarTarefa(String titulo) {
     Tarefa tarefa = servicoTarefas.criar(titulo);
+    return new TarefaResumo(tarefa.id(), tarefa.titulo());
+  }
+
+  @Override
+  @Transactional
+  public TarefaResumo concluirTarefa(UUID tarefaId) {
+    Tarefa tarefa = servicoTarefas.concluir(tarefaId);
+    return new TarefaResumo(tarefa.id(), tarefa.titulo());
+  }
+
+  @Override
+  @Transactional
+  public TarefaResumo reabrirTarefa(UUID tarefaId) {
+    Tarefa tarefa = servicoTarefas.reabrir(tarefaId);
     return new TarefaResumo(tarefa.id(), tarefa.titulo());
   }
 }

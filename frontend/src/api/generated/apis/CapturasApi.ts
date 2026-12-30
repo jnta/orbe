@@ -2,7 +2,7 @@
 /* eslint-disable */
 /**
  * Orbe API
- * Contrato público do Orbe (Tasks/Focus, Hoje e Captura textual). Sessão em cookie HttpOnly; mutações exigem token CSRF no cabeçalho X-XSRF-TOKEN.
+ * Contrato público do Orbe (Tasks/Focus, Hoje, Captura textual e Estudos). Sessão em cookie HttpOnly; mutações exigem token CSRF no cabeçalho X-XSRF-TOKEN.
  *
  * The version of the OpenAPI document: v1
  * 
@@ -165,7 +165,7 @@ export class CapturasApi extends runtime.BaseAPI {
     }
 
     /**
-     * Confirma explicitamente itens prontos (tarefas), de forma idempotente
+     * Confirma explicitamente itens prontos (tarefas e estudos), de forma idempotente
      */
     async confirmarCapturaRaw(requestParameters: ConfirmarCapturaRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<ConfirmacaoResposta>> {
         const requestOptions = await this.confirmarCapturaRequestOpts(requestParameters);
@@ -175,7 +175,7 @@ export class CapturasApi extends runtime.BaseAPI {
     }
 
     /**
-     * Confirma explicitamente itens prontos (tarefas), de forma idempotente
+     * Confirma explicitamente itens prontos (tarefas e estudos), de forma idempotente
      */
     async confirmarCaptura(requestParameters: ConfirmarCapturaRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<ConfirmacaoResposta> {
         const response = await this.confirmarCapturaRaw(requestParameters, initOverrides);

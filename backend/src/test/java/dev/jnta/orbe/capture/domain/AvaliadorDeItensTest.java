@@ -46,6 +46,11 @@ class AvaliadorDeItensTest {
     return item(TipoItemCaptura.TAREFA, titulo, null, null, false, false, false);
   }
 
+  private static AvaliacaoDeItem avaliar(
+      ItemDeCaptura item, List<ItemDeCaptura> irmaos, List<String> tarefas) {
+    return AvaliadorDeItens.avaliar(item, irmaos, tarefas, List.of());
+  }
+
   @Test
   void validaTituloVazioLongoEPoucasLetras() {
     assertThat(AvaliadorDeItens.validarCampos(tarefa("   ")))
@@ -119,48 +124,66 @@ class AvaliadorDeItensTest {
   }
 
   @Test
-  void precedenciaInvalidoMaiorQueDuplicataMaiorQueRevisaoMaiorQueEstudo() {
+  void precedenciaInvalidoMaiorQueDuplicataMaiorQueRevisaoMaiorQuePronto() {
     ItemDeCaptura invalido = item(TipoItemCaptura.ESTUDO, "x", 0, null, true, false, false);
-    assertThat(AvaliadorDeItens.avaliar(invalido, List.of(invalido), List.of("x")).status())
+    assertThat(avaliar(invalido, List.of(invalido), List.of("x")).status())
         .isEqualTo(StatusItemCaptura.INVALIDO);
 
     ItemDeCaptura duplicado =
         item(TipoItemCaptura.TAREFA, "Enviar proposta", null, null, true, false, false);
-    assertThat(
-            AvaliadorDeItens.avaliar(duplicado, List.of(duplicado), List.of("  enviar PROPOSTA  "))
-                .status())
+    assertThat(avaliar(duplicado, List.of(duplicado), List.of("  enviar PROPOSTA  ")).status())
         .isEqualTo(StatusItemCaptura.PENDENTE_DUPLICATA);
 
     ItemDeCaptura ambiguo =
         item(TipoItemCaptura.TAREFA, "Enviar proposta", null, null, true, false, false);
-    assertThat(AvaliadorDeItens.avaliar(ambiguo, List.of(ambiguo), List.of()).status())
+    assertThat(avaliar(ambiguo, List.of(ambiguo), List.of()).status())
         .isEqualTo(StatusItemCaptura.PENDENTE_REVISAO);
 
     ItemDeCaptura estudo =
         item(TipoItemCaptura.ESTUDO, "Estudar química", 40, null, false, false, false);
-    AvaliacaoDeItem avaliacaoEstudo = AvaliadorDeItens.avaliar(estudo, List.of(estudo), List.of());
-    assertThat(avaliacaoEstudo.status()).isEqualTo(StatusItemCaptura.PENDENTE_ESTUDO);
-    assertThat(avaliacaoEstudo.motivo()).contains("Estudos entram no próximo recorte");
+    AvaliacaoDeItem avaliacaoEstudo = avaliar(estudo, List.of(estudo), List.of());
+    assertThat(avaliacaoEstudo.status()).isEqualTo(StatusItemCaptura.PRONTO);
+    assertThat(avaliacaoEstudo.motivo()).isEmpty();
   }
 
   @Test
-  void duplicataComparaComTarefaExistenteEComItemIrmao() {
+  void duplicataComparaComEstudoTarefaExistenteEComItemIrmao() {
     ItemDeCaptura item = tarefa("Enviar proposta");
     ItemDeCaptura irmao = tarefa("  enviar PROPOSTA ");
     ItemDeCaptura outro = tarefa("Ligar para o banco");
 
-    AvaliacaoDeItem porTarefa =
-        AvaliadorDeItens.avaliar(item, List.of(item), List.of("Enviar Proposta"));
-    AvaliacaoDeItem porIrmao = AvaliadorDeItens.avaliar(item, List.of(item, irmao), List.of());
-    AvaliacaoDeItem semDuplicata =
-        AvaliadorDeItens.avaliar(item, List.of(item, outro), List.of("Outra tarefa"));
+    AvaliacaoDeItem porTarefa = avaliar(item, List.of(item), List.of("Enviar Proposta"));
+    AvaliacaoDeItem porEstudo =
+        AvaliadorDeItens.avaliar(item, List.of(item), List.of(), List.of("Enviar Proposta"));
+    AvaliacaoDeItem porIrmao = avaliar(item, List.of(item, irmao), List.of());
+    AvaliacaoDeItem semDuplicata = avaliar(item, List.of(item, outro), List.of("Outra tarefa"));
 
     assertThat(porTarefa.status()).isEqualTo(StatusItemCaptura.PENDENTE_DUPLICATA);
     assertThat(porTarefa.motivo()).contains("Já existe uma tarefa").contains("Enviar Proposta");
+    assertThat(porEstudo.status()).isEqualTo(StatusItemCaptura.PENDENTE_DUPLICATA);
+    assertThat(porEstudo.motivo()).contains("Já existe um estudo").contains("Enviar Proposta");
     assertThat(porIrmao.status()).isEqualTo(StatusItemCaptura.PENDENTE_DUPLICATA);
     assertThat(porIrmao.motivo()).contains("outro item nesta captura");
     assertThat(semDuplicata.status()).isEqualTo(StatusItemCaptura.PRONTO);
     assertThat(semDuplicata.motivo()).isEmpty();
+  }
+
+  @Test
+  void estudoDuplicadoContraEstudoExistenteEContraIrmao() {
+    ItemDeCaptura estudo =
+        item(TipoItemCaptura.ESTUDO, "Estudar química", 40, null, false, false, false);
+    ItemDeCaptura irmao =
+        item(TipoItemCaptura.ESTUDO, "estudar QUÍMICA", 40, null, false, false, false);
+
+    AvaliacaoDeItem porExistente =
+        AvaliadorDeItens.avaliar(estudo, List.of(estudo), List.of(), List.of("  Estudar Química "));
+    AvaliacaoDeItem porIrmao =
+        AvaliadorDeItens.avaliar(estudo, List.of(estudo, irmao), List.of(), List.of());
+
+    assertThat(porExistente.status()).isEqualTo(StatusItemCaptura.PENDENTE_DUPLICATA);
+    assertThat(porExistente.motivo()).contains("Já existe um estudo").contains("Estudar Química");
+    assertThat(porIrmao.status()).isEqualTo(StatusItemCaptura.PENDENTE_DUPLICATA);
+    assertThat(porIrmao.motivo()).contains("outro item nesta captura");
   }
 
   @Test
@@ -169,23 +192,28 @@ class AvaliadorDeItensTest {
         item(TipoItemCaptura.TAREFA, "Enviar proposta", null, null, false, false, true);
     ItemDeCaptura resolvido =
         item(TipoItemCaptura.TAREFA, "Enviar proposta", null, null, true, true, false);
+    ItemDeCaptura estudoForcado =
+        item(TipoItemCaptura.ESTUDO, "Estudar química", 40, null, true, true, true);
 
-    assertThat(
-            AvaliadorDeItens.avaliar(forcado, List.of(forcado), List.of("Enviar proposta"))
-                .status())
+    assertThat(avaliar(forcado, List.of(forcado), List.of("Enviar proposta")).status())
         .isEqualTo(StatusItemCaptura.PRONTO);
-    assertThat(AvaliadorDeItens.avaliar(resolvido, List.of(resolvido), List.of()).status())
+    assertThat(avaliar(resolvido, List.of(resolvido), List.of()).status())
+        .isEqualTo(StatusItemCaptura.PRONTO);
+    assertThat(
+            AvaliadorDeItens.avaliar(
+                    estudoForcado, List.of(estudoForcado), List.of(), List.of("Estudar química"))
+                .status())
         .isEqualTo(StatusItemCaptura.PRONTO);
   }
 
   @Test
-  void itemEstudoResolvidoContinuaPendenteDeEstudo() {
+  void estudoValidoResolvidoEPronto() {
     ItemDeCaptura estudo =
         item(
             TipoItemCaptura.ESTUDO, "Estudar química", 40, "https://exemplo.org", true, true, true);
 
-    assertThat(AvaliadorDeItens.avaliar(estudo, List.of(estudo), List.of()).status())
-        .isEqualTo(StatusItemCaptura.PENDENTE_ESTUDO);
+    assertThat(avaliar(estudo, List.of(estudo), List.of()).status())
+        .isEqualTo(StatusItemCaptura.PRONTO);
   }
 
   @Provide
@@ -209,7 +237,7 @@ class AvaliadorDeItensTest {
   void tarefaValidaSemDuplicataNaoAmbiguaSemprePronta(@ForAll("titulosValidos") String titulo) {
     ItemDeCaptura item = tarefa(titulo);
 
-    AvaliacaoDeItem avaliacao = AvaliadorDeItens.avaliar(item, List.of(item), List.of());
+    AvaliacaoDeItem avaliacao = avaliar(item, List.of(item), List.of());
 
     assertThat(avaliacao.status()).isEqualTo(StatusItemCaptura.PRONTO);
   }
@@ -219,20 +247,20 @@ class AvaliadorDeItensTest {
       @ForAll("titulosInvalidos") String titulo) {
     ItemDeCaptura item = tarefa(titulo);
 
-    AvaliacaoDeItem avaliacao = AvaliadorDeItens.avaliar(item, List.of(item), List.of());
+    AvaliacaoDeItem avaliacao = avaliar(item, List.of(item), List.of());
 
     assertThat(avaliacao.status()).isEqualTo(StatusItemCaptura.INVALIDO);
     assertThat(avaliacao.erros()).containsKey("titulo");
   }
 
   @Property
-  void estudoValidoNuncaFicaPronto(@ForAll("titulosValidos") String titulo) {
+  void estudoValidoSemDuplicataNaoAmbiguaSemprePronto(@ForAll("titulosValidos") String titulo) {
     ItemDeCaptura estudo =
         item(TipoItemCaptura.ESTUDO, titulo, 40, "https://exemplo.org", false, false, false);
 
-    AvaliacaoDeItem avaliacao = AvaliadorDeItens.avaliar(estudo, List.of(estudo), List.of());
+    AvaliacaoDeItem avaliacao = avaliar(estudo, List.of(estudo), List.of());
 
-    assertThat(avaliacao.status()).isEqualTo(StatusItemCaptura.PENDENTE_ESTUDO);
+    assertThat(avaliacao.status()).isEqualTo(StatusItemCaptura.PRONTO);
   }
 
   @Property
@@ -241,7 +269,7 @@ class AvaliadorDeItensTest {
     ItemDeCaptura estudo =
         item(TipoItemCaptura.ESTUDO, "Estudar química", estimativa, null, false, false, false);
 
-    AvaliacaoDeItem avaliacao = AvaliadorDeItens.avaliar(estudo, List.of(estudo), List.of());
+    AvaliacaoDeItem avaliacao = avaliar(estudo, List.of(estudo), List.of());
 
     assertThat(avaliacao.status()).isEqualTo(StatusItemCaptura.INVALIDO);
     assertThat(avaliacao.erros()).containsKey("estimativaMinutos");

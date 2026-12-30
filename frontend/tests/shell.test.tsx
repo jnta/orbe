@@ -52,6 +52,9 @@ vi.mock('../src/api/cliente', () => ({
   descartarItemCaptura: vi.fn(),
   confirmarCaptura: vi.fn(),
   descartarCaptura: vi.fn(),
+  listarEstudos: vi
+    .fn()
+    .mockResolvedValue({ itens: [], resumo: { totalSessoes: 0, totalDuracaoMs: 0 } }),
   ErroDaApi: class ErroDaApi extends Error {
     constructor(
       public readonly status: number,

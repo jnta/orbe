@@ -1,6 +1,6 @@
 # Plano UX/UI — Rotina diária (Hoje real, Captura textual e Estudos)
 
-- **Status:** plano/protótipo aprovados e mergeados (`35dc887`); Hoje real (#7) em [hoje-real.md](hoje-real.md) e Captura textual global (#8) em [captura-textual.md](captura-textual.md) entregues e em `main` (em homologação); Estudos (#9) pendente de decisão de modelagem antes de iniciar
+- **Status:** plano/protótipo aprovados e mergeados (`35dc887`); Hoje real (#7) em [hoje-real.md](hoje-real.md) e Captura textual global (#8) em [captura-textual.md](captura-textual.md) entregues e em `main` (em homologação); Estudos (#9) implementado na branch `feat/estudos` seguindo a modelagem aprovada em 30/12/2026 e o polimento de frontend #15 — ver [estudos.md](estudos.md)
 - **Data:** 29/12/2026
 - **Base:** `origin/main` em `b271a1c` (branch `docs/rotina-diaria-ux`)
 - **Issues cobertas:** [#7 Hoje real](https://github.com/jnta/orbe/issues/7), [#8 Captura textual global](https://github.com/jnta/orbe/issues/8), [#9 Estudos/mesa de estudos](https://github.com/jnta/orbe/issues/9)
@@ -332,8 +332,8 @@ Critério de verificação: em ambas as larguras, `document.documentElement.scro
 
 1. **Critério de evidência mínima:** **decidido** — ≥ 4 dias com registro em cada uma das duas semanas comparadas e diferença ≠ 0; registrar na regra de descoberta/backend.
 2. **Regra de “próxima tarefa”:** **decidido** — tarefa aberta mais antiga; documentar no plano técnico de #7.
-3. **Modelagem de Estudos (`study` próprio vs tarefa compartilhada):** **em aberto** — escalado ao Maestro antes do #9; não bloqueia #7.
-4. **Próxima revisão:** **assunção do plano técnico de #9** — data manual na criação/fim de sessão com dica de +7 dias; sem algoritmo adaptativo nem presunção de domínio.
+3. **Modelagem de Estudos (`study` próprio vs tarefa compartilhada):** **decidido em 30/12/2026** — `study` é dono do item/sessões/revisão e referencia a tarefa compartilhada de `tasks` por `tarefaId` pela API pública, reutilizando foco/intervalos; implementação e contrato em [estudos.md](estudos.md).
+4. **Próxima revisão:** **assunção do plano técnico de #9, implementada** — data manual na criação/fim de sessão com dica de +7 dias; sem algoritmo adaptativo nem presunção de domínio; campo em branco não altera a revisão.
 5. **Persistência de rascunho de captura:** **assunção do plano técnico de #8** — backend vs cliente e retenção definidas com idempotência explícita; não bloqueia #7.
 6. **Remoção de compromisso:** **decidido** — imediata com `Desfazer` (ação reversível de baixo risco).
 7. **Tempo reservado com compromisso sem fim:** **decidido** — excluir do total com aviso; contrato distingue `null`/ausente de `0`.

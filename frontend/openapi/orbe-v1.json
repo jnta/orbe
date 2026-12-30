@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Orbe API",
-    "description": "Contrato público do Orbe (Tasks/Focus, Hoje e Captura textual). Sessão em cookie HttpOnly; mutações exigem token CSRF no cabeçalho X-XSRF-TOKEN.",
+    "description": "Contrato público do Orbe (Tasks/Focus, Hoje, Captura textual e Estudos). Sessão em cookie HttpOnly; mutações exigem token CSRF no cabeçalho X-XSRF-TOKEN.",
     "version": "v1"
   },
   "paths": {
@@ -619,6 +619,858 @@
         ]
       }
     },
+    "/api/v1/estudos": {
+      "get": {
+        "tags": [
+          "Estudos"
+        ],
+        "summary": "Lista a fila de estudos ordenada, com sessões e resumo observado",
+        "operationId": "listarEstudos",
+        "responses": {
+          "200": {
+            "description": "Fila e resumo de estudos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstudosResposta"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Estudos"
+        ],
+        "summary": "Cria um item de estudo e a tarefa compartilhada associada",
+        "operationId": "criarEstudo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriarItemEstudoRequisicao"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Item criado no fim da fila",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemEstudoResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Título/estimativa/URL inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/estudos/{id}/sessao/{sessaoFocoId}/retomar": {
+      "post": {
+        "tags": [
+          "Estudos"
+        ],
+        "summary": "Retoma a sessão de foco pausada do item (idempotente se já ativa)",
+        "operationId": "retomarSessaoEstudo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sessaoFocoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sessão retomada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessaoEstudoEmAndamentoResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id com formato inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item ou sessão de foco não encontrados",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Sessão já encerrada ou conflito de versão",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/estudos/{id}/sessao/{sessaoFocoId}/pausar": {
+      "post": {
+        "tags": [
+          "Estudos"
+        ],
+        "summary": "Pausa a sessão de foco do item (idempotente se já pausada)",
+        "operationId": "pausarSessaoEstudo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sessaoFocoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sessão pausada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessaoEstudoEmAndamentoResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id com formato inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item ou sessão de foco não encontrados",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Sessão já encerrada ou conflito de versão",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/estudos/{id}/sessao/{sessaoFocoId}/encerrar": {
+      "post": {
+        "tags": [
+          "Estudos"
+        ],
+        "summary": "Encerra a sessão, registra o tempo líquido de tasks e aplica a revisão opcional (idempotente pela sessão de foco)",
+        "operationId": "encerrarSessaoEstudo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sessaoFocoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EncerrarSessaoEstudoRequisicao"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sessão encerrada e item atualizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessaoEstudoEncerradaResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id/corpo inválidos, decisão/dificuldade inválidas ou sessão com menos de 1 minuto",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item ou sessão de foco não encontrados",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Sessão pertence a outro item ou conflito de versão/registro",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/estudos/{id}/sessao/iniciar": {
+      "post": {
+        "tags": [
+          "Estudos"
+        ],
+        "summary": "Inicia (ou reutiliza) o foco de tasks para esta tarefa compartilhada",
+        "operationId": "iniciarSessaoEstudo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sessão de estudo ativa/pausada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessaoEstudoEmAndamentoResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id com formato inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item ou tarefa não encontrados",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Já existe foco em outra tarefa/item, item concluído ou conflito de versão",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/estudos/{id}/restaurar": {
+      "post": {
+        "tags": [
+          "Estudos"
+        ],
+        "summary": "Restaura um item removido sem sessões (Desfazer)",
+        "operationId": "restaurarEstudo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Item restaurado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemEstudoResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id com formato inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item não encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Item com sessões registradas não pode ser restaurado ou conflito de versão",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/estudos/{id}/reabrir": {
+      "post": {
+        "tags": [
+          "Estudos"
+        ],
+        "summary": "Reabre um item concluído e a tarefa compartilhada",
+        "operationId": "reabrirEstudo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Item reaberto na fila",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemEstudoResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id com formato inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item ou tarefa não encontrados",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito de versão",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/estudos/{id}/mover": {
+      "post": {
+        "tags": [
+          "Estudos"
+        ],
+        "summary": "Move o item uma posição para cima ou para baixo e devolve a fila atualizada",
+        "operationId": "moverEstudo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoverItemEstudoRequisicao"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Fila reordenada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstudosResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Direção ou id inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item não encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Item já está no início/fim da fila ou conflito de versão",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/estudos/{id}/concluir": {
+      "post": {
+        "tags": [
+          "Estudos"
+        ],
+        "summary": "Marca o item como concluído e conclui a tarefa compartilhada",
+        "operationId": "concluirEstudo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Item concluído",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemEstudoResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id com formato inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item ou tarefa não encontrados",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Há foco aberto neste item ou conflito de versão",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/capturas": {
       "post": {
         "tags": [
@@ -882,7 +1734,7 @@
         "tags": [
           "Capturas"
         ],
-        "summary": "Confirma explicitamente itens prontos (tarefas), de forma idempotente",
+        "summary": "Confirma explicitamente itens prontos (tarefas e estudos), de forma idempotente",
         "operationId": "confirmarCaptura",
         "parameters": [
           {
@@ -1386,6 +2238,161 @@
           },
           "403": {
             "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/estudos/{id}": {
+      "get": {
+        "tags": [
+          "Estudos"
+        ],
+        "summary": "Obtém um item de estudo da fila",
+        "operationId": "obterEstudo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Item de estudo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemEstudoResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id com formato inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item não encontrado ou removido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Estudos"
+        ],
+        "summary": "Remove o item da fila (soft delete; Desfazer restaura pelo endpoint próprio)",
+        "operationId": "removerEstudo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Item removido da fila"
+          },
+          "400": {
+            "description": "Id com formato inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item não encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Há sessão de estudo em andamento neste item",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1926,6 +2933,358 @@
           "tarefaId"
         ]
       },
+      "CriarItemEstudoRequisicao": {
+        "type": "object",
+        "description": "Dados para criar um item de estudo e a tarefa compartilhada associada.",
+        "properties": {
+          "titulo": {
+            "type": "string",
+            "description": "Título obrigatório, até 200 caracteres.",
+            "example": "Estatística — distribuições",
+            "maxLength": 200,
+            "minLength": 0
+          },
+          "estimativaMinutos": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Duração estimada em minutos (inteiro entre 1 e 1440), ou null.",
+            "maximum": 1440,
+            "minimum": 1
+          },
+          "referenciaUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Referência externa http(s) opcional.",
+            "example": "https://exemplo.org/material",
+            "maxLength": 2000,
+            "minLength": 0
+          },
+          "proximaRevisao": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Próxima revisão manual opcional (data ISO yyyy-MM-dd). Não é preenchida automaticamente pelo servidor.",
+            "example": "2027-01-06"
+          }
+        },
+        "required": [
+          "titulo"
+        ]
+      },
+      "ItemEstudoResposta": {
+        "type": "object",
+        "description": "Item da fila de estudos com sessões realizadas e totais observados.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tarefaId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id da tarefa compartilhada em tasks."
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "estimativaMinutos": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Duração estimada em minutos, ou null (Sem registro)."
+          },
+          "referenciaUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Referência externa http(s), ou null (Sem registro)."
+          },
+          "posicao": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Posição na fila (base 0)."
+          },
+          "status": {
+            "type": "string",
+            "description": "Estado efetivo do item: na_fila, em_foco ou concluido.",
+            "enum": [
+              "na_fila",
+              "em_foco",
+              "concluido"
+            ]
+          },
+          "proximaRevisao": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Próxima revisão manual (data local), ou null (Sem registro)."
+          },
+          "criadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "atualizadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalSessoes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalDuracaoMs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Soma do tempo líquido das sessões realizadas em ms (0 observado)."
+          },
+          "sessoes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessaoEstudoResposta"
+            }
+          }
+        },
+        "required": [
+          "atualizadoEm",
+          "criadoEm",
+          "estimativaMinutos",
+          "id",
+          "posicao",
+          "proximaRevisao",
+          "referenciaUrl",
+          "sessoes",
+          "status",
+          "tarefaId",
+          "titulo",
+          "totalDuracaoMs",
+          "totalSessoes",
+          "versao"
+        ]
+      },
+      "SessaoEstudoResposta": {
+        "type": "object",
+        "description": "Sessão de estudo realizada. Horários e duração líquida vêm do servidor de foco (tasks).",
+        "properties": {
+          "sessaoFocoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "iniciadaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "encerradaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duracaoTrabalhadaMs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Tempo trabalhado líquido em ms, pausas descontadas pelo servidor."
+          },
+          "decisaoConclusao": {
+            "type": "string",
+            "description": "Resposta registrada a “A tarefa terminou?”.",
+            "enum": [
+              "nao_informar",
+              "concluir",
+              "continua"
+            ]
+          },
+          "dificuldade": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Dificuldade percebida registrada, ou null.",
+            "enum": [
+              "tranquila",
+              "alguma_dificuldade",
+              "dificil"
+            ]
+          }
+        },
+        "required": [
+          "decisaoConclusao",
+          "dificuldade",
+          "duracaoTrabalhadaMs",
+          "encerradaEm",
+          "iniciadaEm",
+          "sessaoFocoId"
+        ]
+      },
+      "SessaoEstudoEmAndamentoResposta": {
+        "type": "object",
+        "description": "Sessão de foco de um item de estudo (ativa ou pausada), calculada por tasks.",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemTitulo": {
+            "type": "string"
+          },
+          "sessaoFocoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "statusSessao": {
+            "type": "string",
+            "description": "Estado da sessão de foco: ativa ou pausada.",
+            "enum": [
+              "ativa",
+              "pausada"
+            ]
+          },
+          "iniciadaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duracaoTrabalhadaMs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Tempo trabalhado líquido em ms, pausas descontadas pelo servidor."
+          }
+        },
+        "required": [
+          "duracaoTrabalhadaMs",
+          "iniciadaEm",
+          "itemId",
+          "itemTitulo",
+          "sessaoFocoId",
+          "statusSessao"
+        ]
+      },
+      "EncerrarSessaoEstudoRequisicao": {
+        "type": "object",
+        "description": "Revisão opcional ao encerrar uma sessão de estudo. Campos ausentes não alteram o item; encerrar não conclui por padrão.",
+        "properties": {
+          "decisaoConclusao": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Resposta a “A tarefa terminou?”: nao_informar (padrão), concluir ou continua.",
+            "enum": [
+              "nao_informar",
+              "concluir",
+              "continua"
+            ],
+            "example": "nao_informar"
+          },
+          "dificuldade": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Dificuldade percebida: tranquila, alguma_dificuldade ou dificil.",
+            "enum": [
+              "tranquila",
+              "alguma_dificuldade",
+              "dificil"
+            ],
+            "example": "alguma_dificuldade"
+          },
+          "proximaRevisao": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Nova próxima revisão manual (data ISO yyyy-MM-dd). Em branco mantém a atual.",
+            "example": "2027-01-06"
+          }
+        }
+      },
+      "SessaoEstudoEncerradaResposta": {
+        "type": "object",
+        "description": "Resultado idempotente do encerramento de uma sessão de estudo.",
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/ItemEstudoResposta"
+          },
+          "sessao": {
+            "$ref": "#/components/schemas/SessaoEstudoResposta"
+          }
+        },
+        "required": [
+          "item",
+          "sessao"
+        ]
+      },
+      "MoverItemEstudoRequisicao": {
+        "type": "object",
+        "description": "Movimentação adjacente de um item na fila de estudos.",
+        "properties": {
+          "direcao": {
+            "type": "string",
+            "description": "Direção do movimento: cima ou baixo.",
+            "enum": [
+              "cima",
+              "baixo"
+            ],
+            "example": "cima",
+            "minLength": 1,
+            "pattern": "cima|baixo"
+          }
+        },
+        "required": [
+          "direcao"
+        ]
+      },
+      "EstudosResposta": {
+        "type": "object",
+        "description": "Fila de estudos ordenada e resumo observado.",
+        "properties": {
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemEstudoResposta"
+            }
+          },
+          "resumo": {
+            "$ref": "#/components/schemas/ResumoEstudoResposta"
+          }
+        },
+        "required": [
+          "itens",
+          "resumo"
+        ]
+      },
+      "ResumoEstudoResposta": {
+        "type": "object",
+        "description": "Resumo observado de estudo: soma apenas sessões realizadas.",
+        "properties": {
+          "totalSessoes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalDuracaoMs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Tempo estudado líquido em ms; 0 é observado quando não há sessões."
+          }
+        },
+        "required": [
+          "totalDuracaoMs",
+          "totalSessoes"
+        ]
+      },
       "CriarCapturaRequisicao": {
         "type": "object",
         "description": "Texto em português para interpretar como rascunho de captura, com chave de idempotência fornecida pelo cliente.",
@@ -2071,12 +3430,11 @@
           },
           "status": {
             "type": "string",
-            "description": "Status calculado: pronto, pendente_duplicata, pendente_revisao, pendente_estudo ou invalido.",
+            "description": "Status calculado: pronto, pendente_duplicata, pendente_revisao ou invalido.",
             "enum": [
               "pronto",
               "pendente_duplicata",
               "pendente_revisao",
-              "pendente_estudo",
               "invalido"
             ]
           },
@@ -2165,7 +3523,7 @@
         "properties": {
           "tipo": {
             "type": "string",
-            "description": "Tipo do item criado: tarefa.",
+            "description": "Tipo do item criado: tarefa ou estudo.",
             "enum": [
               "tarefa",
               "estudo"

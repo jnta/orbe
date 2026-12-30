@@ -52,15 +52,8 @@ public record ItemCapturaResposta(
     @Schema(
             requiredMode = Schema.RequiredMode.REQUIRED,
             description =
-                "Status calculado: pronto, pendente_duplicata, pendente_revisao, pendente_estudo"
-                    + " ou invalido.",
-            allowableValues = {
-              "pronto",
-              "pendente_duplicata",
-              "pendente_revisao",
-              "pendente_estudo",
-              "invalido"
-            })
+                "Status calculado: pronto, pendente_duplicata, pendente_revisao ou invalido.",
+            allowableValues = {"pronto", "pendente_duplicata", "pendente_revisao", "invalido"})
         String status,
     @Schema(
             requiredMode = Schema.RequiredMode.REQUIRED,
