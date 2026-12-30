@@ -117,3 +117,58 @@ export interface CriarCompromissoEntrada {
   inicio: string;
   fim: string | null;
 }
+
+export type TipoItemCaptura = 'tarefa' | 'estudo';
+
+export type StatusItemCaptura =
+  'pronto' | 'pendente_duplicata' | 'pendente_revisao' | 'pendente_estudo' | 'invalido';
+
+interface ErroDeItemCaptura {
+  campo: string;
+  mensagem: string;
+}
+
+export interface ItemCaptura {
+  id: string;
+  ordem: number;
+  trecho: string;
+  tipo: TipoItemCaptura;
+  titulo: string;
+  estimativaMinutos: number | null;
+  referenciaUrl: string | null;
+  origemAmbigua: boolean;
+  ambiguidadeResolvida: boolean;
+  forcarNovo: boolean;
+  status: StatusItemCaptura;
+  motivo: string;
+  erros: ErroDeItemCaptura[];
+}
+
+export interface Captura {
+  id: string;
+  textoOriginal: string;
+  status: 'aberta' | 'confirmada';
+  criadaEm: string;
+  atualizadaEm: string;
+  itens: ItemCaptura[];
+}
+
+export interface ItemCriado {
+  tipo: TipoItemCaptura;
+  titulo: string;
+  referenciaId: string;
+}
+
+export interface ConfirmacaoCaptura {
+  capturaId: string;
+  chaveIdempotencia: string;
+  itensCriados: ItemCriado[];
+  captura: Captura | null;
+}
+
+export interface EditarItemCapturaEntrada {
+  titulo: string;
+  tipo: TipoItemCaptura;
+  estimativaMinutos: number | null;
+  referenciaUrl: string | null;
+}

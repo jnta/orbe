@@ -30,8 +30,31 @@ function executarSql(sql: string) {
 
 function limparBanco() {
   executarSql(
-    'TRUNCATE TABLE intervalos_sessao, sessoes_foco, tarefas, today_compromissos RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE intervalos_sessao, sessoes_foco, tarefas, today_compromissos, capture_itens_criados, capture_confirmacoes, capture_itens, capture_capturas RESTART IDENTITY CASCADE',
   );
+}
+
+function semearTarefa(titulo: string) {
+  const id = randomUUID();
+  const agora = new Date().toISOString();
+  const tituloSql = titulo.replace(/'/g, "''");
+  executarSql(
+    `INSERT INTO tarefas (id, titulo, status, criada_em, atualizada_em, versao) VALUES ('${id}', '${tituloSql}', 'aberta', '${agora}', '${agora}', 0)`,
+  );
+}
+
+async function verificarAlvo(locator: import('@playwright/test').Locator, contexto: string) {
+  const caixa = await locator.boundingBox();
+  expect(caixa?.width ?? 0, `largura do alvo (${contexto})`).toBeGreaterThanOrEqual(44);
+  expect(caixa?.height ?? 0, `altura do alvo (${contexto})`).toBeGreaterThanOrEqual(44);
+}
+
+async function verificarSemOverflowNoDialogo(page: Page, contexto: string) {
+  const semOverflow = await page.evaluate(() => {
+    const dialogo = document.querySelector('dialog[open]');
+    return dialogo !== null && dialogo.scrollWidth <= dialogo.clientWidth + 1;
+  });
+  expect(semOverflow, `overflow no diálogo (${contexto})`).toBe(true);
 }
 
 async function verificarAxe(page: Page, contexto: string) {
@@ -452,4 +475,190 @@ test('Hoje com evidência: descoberta contextual com período, registros e sem c
 
   await page.getByRole('button', { name: 'Abrir registros' }).click();
   await expect(page.getByRole('table')).toBeVisible();
+});
+
+test('Captura textual global: atalho, revisão editável, pendência, rascunho, confirmação parcial e descarte', async ({
+  page,
+}) => {
+  semearTarefa('Preparar apresentação');
+  semearTarefa('Ligar para o dentista');
+  await entrar(page);
+  await page.getByRole('link', { name: 'Tasks', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Iniciar foco em Preparar apresentação' }).click();
+  await expect(page.getByRole('button', { name: 'Pausar foco' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Em foco/ })).toBeVisible();
+
+  const botaoCaptura = page.locator('.shell__captura');
+  await expect(botaoCaptura).toBeVisible();
+  await botaoCaptura.click();
+  const dialogo = page.getByRole('dialog');
+  await expect(dialogo).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Captura rápida', level: 2 })).toBeVisible();
+  await expect(page.getByLabel('O que você quer registrar?')).toBeFocused();
+  await verificarAxe(page, 'Captura escrevendo');
+  await verificarSemOverflow(page, 'Captura escrevendo');
+  await verificarSemOverflowNoDialogo(page, 'Captura escrevendo');
+  await verificarAlvo(page.locator('.dialogo__cabecalho .orbe-icon-button'), 'fechar captura');
+  await verificarAlvo(botaoCaptura, 'botão capturar');
+
+  const tempoAntes = await page.locator('.focus-chip__tempo').textContent();
+  await page.waitForTimeout(1200);
+  const tempoDepois = await page.locator('.focus-chip__tempo').textContent();
+  expect(tempoDepois).not.toBe(tempoAntes);
+
+  await page.keyboard.press('Escape');
+  await expect(dialogo).toBeHidden();
+  await expect(botaoCaptura).toBeFocused();
+  await page.keyboard.press('c');
+  await expect(dialogo).toBeVisible();
+  const campoTexto = page.getByLabel('O que você quer registrar?');
+  await expect(campoTexto).toBeFocused();
+
+  await campoTexto.fill('Estudar 40 min de estatística; ligar para o dentista; enviar proposta');
+  await page.keyboard.press('Control+Enter');
+  await expect(page.getByRole('heading', { name: 'Revisar itens', level: 2 })).toBeVisible();
+  await expect(dialogo).toContainText(
+    'Estudar 40 min de estatística; ligar para o dentista; enviar proposta',
+  );
+  await expect(dialogo.locator('.item-captura')).toHaveCount(3);
+  const itemEstudo = dialogo.locator('.item-captura').nth(0);
+  const itemDuplicata = dialogo.locator('.item-captura').nth(1);
+  const itemPronto = dialogo.locator('.item-captura').nth(2);
+  await expect(itemEstudo).toContainText('Pendente · estudos no próximo recorte');
+  await expect(itemEstudo).toContainText(/Estudos entram no próximo recorte/);
+  await expect(itemEstudo.getByLabel('Duração estimada (min) do item 1')).toHaveValue('40');
+  await expect(itemDuplicata).toContainText('Pendente · possível duplicata');
+  await expect(itemDuplicata).toContainText('Ligar para o dentista');
+  await expect(itemDuplicata.getByRole('button', { name: /Manter como novo/ })).toBeVisible();
+  await expect(itemPronto).toContainText('Pronto para confirmar');
+  const botaoConfirmar = dialogo.getByRole('button', { name: 'Confirmar 1 item pronto' });
+  await expect(botaoConfirmar).toBeEnabled();
+  await expect(dialogo).toContainText('2 itens pendentes não bloqueiam os prontos');
+  await verificarAxe(page, 'Captura revisando');
+  await verificarSemOverflow(page, 'Captura revisando');
+  await verificarSemOverflowNoDialogo(page, 'Captura revisando');
+  await verificarAlvo(botaoConfirmar, 'confirmar itens prontos');
+  await verificarAlvo(itemPronto.getByRole('button', { name: /Descartar item/ }), 'descartar item');
+
+  const tituloItem3 = itemPronto.getByLabel('Título do item 3');
+  await tituloItem3.fill('');
+  await page.keyboard.press('Tab');
+  await expect(itemPronto).toContainText('Inválido');
+  await expect(tituloItem3).toHaveAttribute('aria-invalid', 'true');
+  await expect(tituloItem3).toHaveAttribute(
+    'aria-describedby',
+    'captura-item-' + (await itemPronto.getAttribute('data-item-id')) + '-erro-titulo',
+  );
+  await expect(itemPronto).toContainText('Informe um título para o item.');
+  await expect(dialogo.getByRole('button', { name: 'Nenhum item pronto' })).toBeDisabled();
+  await expect(dialogo).toContainText('Nenhum item pronto para confirmar');
+  await verificarAxe(page, 'Captura item inválido');
+
+  await tituloItem3.fill('Enviar proposta final');
+  await page.keyboard.press('Tab');
+  await expect(itemPronto).toContainText('Pronto para confirmar');
+  await expect(dialogo.getByRole('button', { name: 'Confirmar 1 item pronto' })).toBeEnabled();
+
+  await page.keyboard.press('Escape');
+  await expect(dialogo).toBeHidden();
+  await expect(botaoCaptura).toBeFocused();
+  await expect(botaoCaptura).toContainText('2 pendentes');
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible();
+  await expect(page.locator('.shell__captura')).toContainText('2 pendentes');
+  await expect(page.locator('.focus-chip')).toContainText('Em foco');
+  await page.keyboard.press('c');
+  await expect(dialogo).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Revisar itens', level: 2 })).toBeVisible();
+  await expect(dialogo).toContainText('Rascunho recuperado.');
+  await expect(dialogo.locator('.item-captura')).toHaveCount(3);
+  await expect(dialogo.locator('.item-captura').nth(2).getByLabel('Título do item 3')).toHaveValue(
+    'Enviar proposta final',
+  );
+
+  await dialogo.getByRole('button', { name: 'Confirmar 1 item pronto' }).click();
+  await expect(page.getByRole('heading', { name: 'Itens confirmados', level: 2 })).toBeVisible();
+  await expect(dialogo).toContainText('1 item criado.');
+  await expect(dialogo.locator('.lista-criados')).toContainText('Enviar proposta final');
+  await expect(dialogo).toContainText('2 itens pendentes continuam no rascunho para revisão.');
+  await expect(dialogo).toContainText('Nada pendente foi gravado.');
+  await expect(page.locator('.shell__captura')).toContainText('2 pendentes');
+  await verificarAxe(page, 'Captura resultado');
+  await verificarSemOverflow(page, 'Captura resultado');
+  await verificarSemOverflowNoDialogo(page, 'Captura resultado');
+
+  await dialogo.getByRole('button', { name: 'Revisar pendentes' }).click();
+  await expect(page.getByRole('heading', { name: 'Revisar itens', level: 2 })).toBeVisible();
+  await expect(dialogo.locator('.item-captura')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Fechar captura' }).click();
+  await expect(dialogo).toBeHidden();
+
+  await expect(
+    page.locator('.task-item').filter({ hasText: 'Enviar proposta final' }),
+  ).toContainText('Aberta');
+  await expect(page.locator('.task-item').filter({ hasText: 'Ligar para o dentista' })).toHaveCount(
+    1,
+  );
+  await expect(page.locator('.focus-chip')).toContainText('Em foco');
+
+  await page.getByRole('button', { name: /Capturar/ }).click();
+  await expect(page.getByRole('heading', { name: 'Revisar itens', level: 2 })).toBeVisible();
+  await page.getByRole('button', { name: /Descartar captura/ }).click();
+  await expect(page.getByRole('group', { name: 'Confirmar descarte da captura' })).toContainText(
+    'Descartar esta captura e todos os itens? Nada será gravado.',
+  );
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(page.getByRole('group', { name: 'Confirmar descarte da captura' })).toHaveCount(0);
+  await page.getByRole('button', { name: /Descartar captura/ }).click();
+  await page.getByRole('button', { name: 'Descartar tudo' }).click();
+  await expect(dialogo).toBeHidden();
+  await expect(page.locator('#anuncio-captura')).toContainText(
+    'Captura descartada. Nada foi gravado.',
+  );
+  await expect(page.locator('.shell__captura .captura-badge')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible();
+  await expect(page.locator('.shell__captura .captura-badge')).toHaveCount(0);
+  await expect(page.locator('.task-item').filter({ hasText: 'Estudar estatística' })).toHaveCount(
+    0,
+  );
+  await expect(page.locator('.task-item').filter({ hasText: 'Ligar para o dentista' })).toHaveCount(
+    1,
+  );
+});
+
+test('Captura textual global: validação, erro de interpretação mantém o texto e retry', async ({
+  page,
+}) => {
+  await entrar(page);
+  await page.getByRole('button', { name: /Capturar/ }).click();
+  await expect(page.getByRole('heading', { name: 'Captura rápida', level: 2 })).toBeVisible();
+  const campoTexto = page.getByLabel('O que você quer registrar?');
+  await expect(campoTexto).toBeFocused();
+
+  await page.getByRole('button', { name: 'Interpretar' }).click();
+  await expect(page.getByRole('alert')).toContainText('Escreva uma frase para capturar.');
+  await expect(campoTexto).toHaveAttribute('aria-invalid', 'true');
+  await expect(campoTexto).toHaveAttribute('aria-describedby', /erro-captura-texto/);
+  await expect(campoTexto).toBeFocused();
+
+  await page.route('**/api/v1/capturas', (rota) => rota.abort());
+  await campoTexto.fill('Enviar proposta para revisão');
+  await page.getByRole('button', { name: 'Interpretar' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(campoTexto).toHaveValue('Enviar proposta para revisão');
+  await expect(page.getByRole('button', { name: 'Tentar novamente' })).toBeVisible();
+  await verificarAxe(page, 'Captura erro de interpretação');
+  await verificarSemOverflow(page, 'Captura erro de interpretação');
+  await verificarSemOverflowNoDialogo(page, 'Captura erro de interpretação');
+
+  await page.unroute('**/api/v1/capturas');
+  await page.getByRole('button', { name: 'Tentar novamente' }).click();
+  await expect(page.getByRole('heading', { name: 'Revisar itens', level: 2 })).toBeVisible();
+  await expect(page.getByRole('dialog')).toContainText('Enviar proposta para revisão');
+  await expect(page.locator('.item-captura')).toHaveCount(1);
+  await expect(page.locator('.item-captura')).toContainText('Pronto para confirmar');
+  await expect(page.getByRole('button', { name: 'Confirmar 1 item pronto' })).toBeEnabled();
 });
