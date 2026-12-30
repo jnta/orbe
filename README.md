@@ -6,24 +6,24 @@ Projeto pessoal de `jnta`, em português brasileiro, para uso individual em desk
 
 ## Estado atual
 
-**Walking skeleton Tasks/Focus implementado e validado por Jonata em 29/12/2026 (v0.1) + Hoje real (#7).** O recorte entrega o caminho completo UI → API → PostgreSQL → UI: login local por sessão em cookie (com botão acessível de mostrar/ocultar senha), criar/ver/concluir tarefa, iniciar/pausar/retomar/encerrar foco, histórico de sessões com duração trabalhada, troca de rota sem perder o relógio e restauração da sessão ativa no reload. Hoje (`/`) traz data local, próximo compromisso em destaque sem evidência, foco em andamento, próxima tarefa, indicadores separados (foco realizado, tempo reservado na agenda e tarefas concluídas), agenda do dia com criar/remover e `Desfazer`, e descoberta contextual (`Orbe · Sinal`) apenas com evidência mínima (≥4 dias em cada uma das duas janelas de 7 dias comparadas), com registros de origem e sem causalidade.
+**Walking skeleton Tasks/Focus implementado e validado por Jonata em 29/12/2026 (v0.1) + Hoje real (#7) + Captura textual global (#8) implementada na branch `feat/captura-textual`.** O recorte entrega o caminho completo UI → API → PostgreSQL → UI: login local por sessão em cookie (com botão acessível de mostrar/ocultar senha), criar/ver/concluir tarefa, iniciar/pausar/retomar/encerrar foco, histórico de sessões com duração trabalhada, troca de rota sem perder o relógio e restauração da sessão ativa no reload. Hoje (`/`) traz data local, próximo compromisso em destaque sem evidência, foco em andamento, próxima tarefa, indicadores separados (foco realizado, tempo reservado na agenda e tarefas concluídas), agenda do dia com criar/remover e `Desfazer`, e descoberta contextual (`Orbe · Sinal`) apenas com evidência mínima (≥4 dias em cada uma das duas janelas de 7 dias comparadas), com registros de origem e sem causalidade. A Captura textual global fica no shell em qualquer rota autenticada (botão `+ Capturar` e atalho `C` fora de campos/diálogo), abre `<dialog>` acessível sem pausar o foco em andamento, interpreta texto em português por adapter determinístico atrás da porta `InterpretadorDeCaptura` (sem IA/rede), preserva o texto original, mantém rascunho editável no backend entre fechar/recarregar, sinaliza inválido/ambíguo/duplicata/estudo pendente sem bloquear os prontos e confirma explicitamente apenas itens `Tarefa` prontos com idempotência; itens `Estudo` ficam editáveis e pendentes até o #9.
 
 O scaffold Flutter antigo (Orbe v1 / Orbit) foi removido. Os documentos antigos seguem em [docs/legacy-orbit/](docs/legacy-orbit/README.md) apenas como histórico.
 
-Fora do escopo deste recorte: Pomodoro configurável, fila do dia, outros domínios (Hoje completo, Captura, Finanças, Saúde, Estudos), IA/Assistente, offline com IndexedDB/outbox, Pluggy/Open Finance, exportação/restauração completa, multiusuário/passkey e personalização de painéis.
+Fora do escopo deste recorte: Pomodoro configurável, fila do dia, outros domínios (Finanças, Saúde, Estudos/#9 e confirmação de itens de estudo na captura), IA/Assistente e adapter de modelo externo, captura por voz/foto/arquivo, offline com IndexedDB/outbox, Pluggy/Open Finance, exportação/restauração completa, multiusuário/passkey e personalização de painéis.
 
 ## Estrutura do monorepo
 
 ```text
 orbe/
-  backend/      # Java 25 + Spring Boot 4.2.1 (monólito modular: shared, identity, tasks)
+  backend/      # Java 25 + Spring Boot 4.2.1 (monólito modular: shared, identity, tasks, today, capture)
   frontend/     # Vite 8 + React 19 + TypeScript strict + TanStack Router/Query (PWA shell)
   docs/         # PRD, ADRs, plano do walking skeleton, Design System 2.0, legacy
   scripts/      # exportação do OpenAPI e execução do stack/e2e
   Makefile      # check, integration, build, e2e, gate-pr, mutation, openapi
 ```
 
-Backend em módulos Spring Modulith (`dev.jnta.orbe.shared`, `identity`, `tasks`) com ports/adapters, domínio em Java puro, PostgreSQL + Flyway (migrações `db/migration`), Error Prone + NullAway, Spotless, ArchUnit/Modulith, JUnit 5 + AssertJ + jqwik, Testcontainers e PIT. Frontend com tokens do Design System 2.0 (`frontend/src/design-system/tokens.css`), cliente gerado do OpenAPI em `frontend/src/api/generated/` (não editar à mão) e shell PWA mínimo (`manifest.webmanifest` + service worker apenas para assets shell).
+Backend em módulos Spring Modulith (`dev.jnta.orbe.shared`, `identity`, `tasks`, `today`, `capture`) com ports/adapters, domínio em Java puro, PostgreSQL + Flyway (migrações `db/migration`), Error Prone + NullAway, Spotless, ArchUnit/Modulith, JUnit 5 + AssertJ + jqwik, Testcontainers e PIT. Frontend com tokens do Design System 2.0 (`frontend/src/design-system/tokens.css`), cliente gerado do OpenAPI em `frontend/src/api/generated/` (não editar à mão) e shell PWA mínimo (`manifest.webmanifest` + service worker apenas para assets shell).
 
 ## Fluxo de UI/UX e frontend
 
@@ -68,7 +68,7 @@ Não existe registro público nem usuário/senha padrão no repositório. O úni
    cd frontend && npm install && npm run dev
    ```
 
-Abra `http://localhost:5173`, entre com o usuário/senha definidos no passo 1 e use Hoje e Tasks. Variáveis opcionais: `ORBE_DB_URL` (padrão `jdbc:postgresql://localhost:5432/orbe`), `ORBE_PORT` (padrão `8080`) e `ORBE_TIMEZONE` (fuso do dia local, padrão `America/Sao_Paulo`).
+Abra `http://localhost:5173`, entre com o usuário/senha definidos no passo 1 e use Hoje, Tasks e a captura global (`+ Capturar` ou `C`). Variáveis opcionais: `ORBE_DB_URL` (padrão `jdbc:postgresql://localhost:5432/orbe`), `ORBE_PORT` (padrão `8080`) e `ORBE_TIMEZONE` (fuso do dia local, padrão `America/Sao_Paulo`).
 
 ### Segurança e sessão
 
@@ -98,8 +98,16 @@ Rotas versionadas em `/api/v1`:
 | GET | `/api/v1/hoje` | Leitura do dia: agenda, próximo compromisso, próxima tarefa, indicadores (`0` observado × `null`) e descoberta contextual |
 | POST | `/api/v1/hoje/compromissos` | Cria compromisso no dia local (`{titulo, inicio, fim?}`, horários `HH:mm`) |
 | DELETE | `/api/v1/hoje/compromissos/{id}` | Remove compromisso (204; a UI oferece `Desfazer` recriando) |
+| GET | `/api/v1/capturas/rascunho` | Rascunho de captura aberto, se houver (`{captura: ... \| null}`) |
+| POST | `/api/v1/capturas` | Interpreta texto em português e cria/replaya rascunho (`{texto, chaveIdempotencia}`; 201/200, 400/409) |
+| PATCH | `/api/v1/capturas/{id}/itens/{itemId}` | Edita tipo/título/estimativa/URL de um item e recalcula status/erros |
+| POST | `/api/v1/capturas/{id}/itens/{itemId}/manter-como-novo` | Marca duplicata para ser mantida como nova (`forcarNovo`) |
+| POST | `/api/v1/capturas/{id}/itens/{itemId}/confirmar-interpretacao` | Resolve ambiguidade do item |
+| DELETE | `/api/v1/capturas/{id}/itens/{itemId}` | Descarta um item do rascunho sem gravar no domínio |
+| POST | `/api/v1/capturas/{id}/confirmar` | Confirma explicitamente tarefas prontas, idempotente (`{chaveIdempotencia}`; cria pendências restantes) |
+| DELETE | `/api/v1/capturas/{id}` | Descarta rascunho aberto e itens sem gravar no domínio (204) |
 
-O contrato OpenAPI 3.1 gerado pelo backend fica em [frontend/openapi/orbe-v1.json](frontend/openapi/orbe-v1.json) e o cliente em `frontend/src/api/generated/`. O contrato documenta as respostas de erro `ProblemDetails` (400/401/403/404/409/429 conforme a rota) e os campos obrigatórios/anuláveis (ex.: `RespostaSessao.usuario`, `SessaoAtivaResposta.sessao`, `SessaoFocoResposta.encerradaEm`, `IntervaloResposta.fimEm`, `HojeResposta.proximoCompromisso/proximaTarefa/descoberta` e os indicadores numéricos do dia). Regras e decisões do recorte em [docs/planos/hoje-real.md](docs/planos/hoje-real.md). Para regenerar (sobe PostgreSQL descartável em Docker e o backend temporariamente):
+O contrato OpenAPI 3.1 gerado pelo backend fica em [frontend/openapi/orbe-v1.json](frontend/openapi/orbe-v1.json) e o cliente em `frontend/src/api/generated/`. O contrato documenta as respostas de erro `ProblemDetails` (400/401/403/404/409/429 conforme a rota) e os campos obrigatórios/anuláveis (ex.: `RespostaSessao.usuario`, `SessaoAtivaResposta.sessao`, `SessaoFocoResposta.encerradaEm`, `IntervaloResposta.fimEm`, `HojeResposta.proximoCompromisso/proximaTarefa/descoberta`, os indicadores numéricos do dia, `RascunhoResposta.captura`, `ConfirmacaoResposta.captura` e `ItemCapturaResposta.estimativaMinutos/referenciaUrl`). Regras e decisões de Hoje em [docs/planos/hoje-real.md](docs/planos/hoje-real.md) e de Captura em [docs/planos/captura-textual.md](docs/planos/captura-textual.md). Para regenerar (sobe PostgreSQL descartável em Docker e o backend temporariamente):
 
 ```bash
 make openapi   # scripts/export-openapi.sh + npm run api:generate
@@ -109,7 +117,7 @@ A exportação grava em arquivo temporário e só substitui o contrato versionad
 
 ### Relógio de foco no cliente
 
-A regra de duração continua exclusivamente no backend, calculada a partir dos intervalos persistidos. O frontend exibe `duracaoTrabalhadaMs` devolvido pelo servidor como base e, somente enquanto a sessão está `ativa`, soma o delta monotônico de apresentação desde a resposta usando `performance.now()` (imune a relógio de parede atrasado/adiantado). Sessão `pausada` não avança; no reload a base vem de nova resposta do servidor. O cliente não recalcula intervalos nem pausas.
+A regra de duração continua exclusivamente no backend, calculada a partir dos intervalos persistidos. O frontend exibe `duracaoTrabalhadaMs` devolvido pelo servidor como base e, somente enquanto a sessão está `ativa`, soma o delta monotônico de apresentação desde a resposta usando `performance.now()` (imune a relógio de parede atrasado/adiantado). Sessão `pausada` não avança; no reload a base vem de nova resposta do servidor. O cliente não recalcula intervalos nem pausas. Abrir/fechar a captura global ou trocar de rota não pausa nem encerra o foco em andamento.
 
 ## Verificação e gates
 
@@ -118,9 +126,9 @@ Estratégia completa no [ADR 0002](docs/adr/0002-verificacao-gates.md). Comandos
 | Comando | O que roda |
 | --- | --- |
 | `make check` | Backend: compilação com Error Prone + NullAway, Spotless, ArchUnit, Spring Modulith `verify`, domínio JUnit 5 + AssertJ + jqwik. Frontend: `tsc --noEmit` strict, ESLint, Prettier, Knip, dependency-cruiser, Vitest. |
-| `make integration` | Testcontainers PostgreSQL real: migrações Flyway (identity, tasks, today), adapters JDBC, casos de uso, duração com pausa e recorte diário, idempotência de iniciar/encerrar, auth/CSRF/401, 401 após logout, 429 do rate limit, CRUD/validação/CSRF de compromissos, agregação e descoberta de Hoje, isolamento Modulith, OpenAPI. |
+| `make integration` | Testcontainers PostgreSQL real: migrações Flyway (identity, tasks, today, capture), adapters JDBC, casos de uso, duração com pausa e recorte diário, idempotência de iniciar/encerrar, auth/CSRF/401, 401 após logout, 429 do rate limit, CRUD/validação/CSRF de compromissos, agregação e descoberta de Hoje, captura (interpretação, edição/validação, parcial, duplicata, estudo pendente, idempotência de criação/confirmação, descarte, OpenAPI), isolamento Modulith/ArchUnit. |
 | `make build` | `bootJar` + build de produção do frontend (Vite). |
-| `make e2e` | Build + Playwright + axe default no fluxo crítico de Tasks/Focus (login → criar tarefa → iniciar → pausar → retomar → trocar rota → reload com timer restaurado/avançando → encerrar → reload → histórico/concluir) e em Hoje (sem evidência com zero observado, validação acessível, criar/remover/desfazer/persistir; com evidência abrindo/fechando registros por teclado com período e sem causalidade), em 1440×900 e 390×844, com backend real e PostgreSQL descartável. |
+| `make e2e` | Build + Playwright + axe default no fluxo crítico de Tasks/Focus (login → criar tarefa → iniciar → pausar → retomar → trocar rota → reload com timer restaurado/avançando → encerrar → reload → histórico/concluir), em Hoje (sem evidência com zero observado, validação acessível, criar/remover/desfazer/persistir; com evidência abrindo/fechando registros por teclado com período e sem causalidade) e em Captura (botão/atalho `C`, foco/Esc, foco em andamento correndo, interpretar por `Ctrl+Enter`, editar/inválido, duplicata/estudo pendentes sem bloquear, confirmar parcial, rascunho preservado no reload, revisar pendentes, descartar com confirmação; validação vazia, erro/retry mantendo texto), em 1440×900 e 390×844, com backend real e PostgreSQL descartável. |
 | `make gate-pr` | `check` + `integration` + `e2e`. |
 | `make mutation` | PIT em `dev.jnta.orbe.tasks.domain` (gate profundo; threshold 85%). |
 
@@ -132,14 +140,14 @@ Medição em 30/12/2026, máquina de desenvolvimento de 16 threads (i7-1260P, 15
 
 | Etapa | Comando | Tempo real |
 | --- | --- | --- |
-| Check local | `make check` | 14,83 s |
-| Gate de PR do zero | `make clean && make gate-pr` | 84,85 s (e2e 6/6 em 35,2 s) |
-| Gate de PR completo (aquecido) | `make gate-pr` | 50,87 s (e2e 6/6 em 34,5 s) |
-| Gate profundo (PIT) | `make mutation` | 15,76 s |
+| Check local | `make check` | 12,43 s (backend Gradle up-to-date; frontend completo) |
+| Gate de PR do zero | `make clean && make gate-pr` | 106,81 s (e2e 10/10 em 47,4 s) |
+| Gate de PR completo (aquecido) | `make gate-pr` | 65,85 s (e2e 10/10 em 47,0 s) |
+| Gate profundo (PIT) | `make mutation` | 16,33 s |
 
-O gate local fica bem abaixo do alvo de ~90 s e o gate de PR completo abaixo do alvo de ~8–10 min. Contagens atuais: 78 testes rápidos de backend (domínio/arquitetura/Modulith), 12 testes de integração, 19 testes Vitest no frontend (5 arquivos) e 6 execuções e2e (3 cenários × 1440×900 e 390×844) com axe default sem violações. PIT em `tasks.domain`: 143 mutantes, 131 mortos (**92%**), 174/174 linhas cobertas, threshold 85%.
+O gate local fica bem abaixo do alvo de ~90 s e o gate de PR completo abaixo do alvo de ~8–10 min. Contagens atuais: 98 testes rápidos de backend (domínio/arquitetura/Modulith), 18 testes de integração, 28 testes Vitest no frontend (7 arquivos) e 10 execuções e2e (5 cenários × 1440×900 e 390×844) com axe default sem violações. PIT em `tasks.domain`: 143 mutantes, 131 mortos (**92%**), 174/174 linhas cobertas, threshold 85%.
 
-Limitações conhecidas deste recorte: sessão e limite de tentativas vivem em memória (um processo; limitador com TTL e teto de chaves); indicadores de Hoje são anuláveis no contrato/UI, mas no backend atual estão sempre disponíveis e retornam `0` observado sem registros; Hoje não atualiza sozinho na virada da meia-noite; o PWA cobre shell/assets e não implementa dados offline/outbox; o e2e local exige Docker no host; não há testes contra provedores externos (nenhum foi integrado).
+Limitações conhecidas deste recorte: sessão e limite de tentativas vivem em memória (um processo; limitador com TTL e teto de chaves); indicadores de Hoje são anuláveis no contrato/UI, mas no backend atual estão sempre disponíveis e retornam `0` observado sem registros; Hoje não atualiza sozinho na virada da meia-noite; a captura mantém um único rascunho aberto por servidor, itens `Estudo` ficam pendentes até o #9, não há `Desfazer` pós-confirmar nem tela de histórico de capturas, a interpretação é determinística (sem IA/rede, sem extração de URL) e o PIT profundo cobre apenas `tasks.domain`; o PWA cobre shell/assets e não implementa dados offline/outbox; o e2e local exige Docker no host; não há testes contra provedores externos (nenhum foi integrado).
 
 ## Documentação
 
@@ -150,6 +158,7 @@ Limitações conhecidas deste recorte: sessão e limite de tentativas vivem em m
 | [ADR 0002 — Verificação e gates](docs/adr/0002-verificacao-gates.md) | Ferramentas, camadas de teste, orçamento de tempo e gates |
 | [Plano do walking skeleton Tasks/Focus](docs/planos/walking-skeleton-tasks-focus.md) | Escopo, critérios de aceite, passos e evidências |
 | [Plano técnico — Hoje real (#7)](docs/planos/hoje-real.md) | Módulo `today`, API pública de `tasks`, regras de cálculo/descoberta, contrato `0` × `null`, UI e evidências |
+| [Plano técnico — Captura textual global (#8)](docs/planos/captura-textual.md) | Módulo `capture`, `InterpretadorDeCaptura` determinístico, regras de status/duplicata/idempotência, contrato REST, UI e evidências |
 | [Plano UX/UI — Rotina diária](docs/planos/rotina-diaria.md) | Plano e protótipo aprovados de Hoje, Captura e Estudos |
 | [Design System 2.0](docs/design-system/README.md) | Tokens, marca, Inter + OFL e HTML de referência |
 | [Legacy Orbit](docs/legacy-orbit/README.md) | Documentos antigos supersedidos |
