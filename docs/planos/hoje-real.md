@@ -1,6 +1,6 @@
 # Plano técnico — Hoje real (#7)
 
-- **Status:** implementado na branch `feat/hoje-real` (worktree isolada); aguardando revisão independente/verify e PR
+- **Status:** concluído; revisão independente + verify APPROVE em `1b6a002`; PR #11 mergeado em `main` (`efcc915`, 30/12/2026); aguardando homologação de Jonata
 - **Data:** 30/12/2026
 - **Base:** `origin/main` em `35dc887` (PR #10 — plano UX/UI e protótipo da Rotina diária)
 - **Issue:** [#7 Hoje real](https://github.com/jnta/orbe/issues/7)
