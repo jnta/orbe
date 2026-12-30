@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Orbe API",
-    "description": "Contrato público do Orbe (walking skeleton Tasks/Focus + Hoje). Sessão em cookie HttpOnly; mutações exigem token CSRF no cabeçalho X-XSRF-TOKEN.",
+    "description": "Contrato público do Orbe (Tasks/Focus, Hoje e Captura textual). Sessão em cookie HttpOnly; mutações exigem token CSRF no cabeçalho X-XSRF-TOKEN.",
     "version": "v1"
   },
   "paths": {
@@ -619,6 +619,361 @@
         ]
       }
     },
+    "/api/v1/capturas": {
+      "post": {
+        "tags": [
+          "Capturas"
+        ],
+        "summary": "Interpreta um texto em português e cria (ou reenvia) o rascunho de captura",
+        "operationId": "criarCaptura",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriarCapturaRequisicao"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Rascunho criado com itens avaliados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapturaResposta"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Replay idempotente da mesma chave com o mesmo texto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapturaResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Texto vazio/longo demais, chave inválida ou nenhum item reconhecido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Já existe rascunho aberto ou a chave foi usada com outro texto",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/capturas/{id}/itens/{itemId}/manter-como-novo": {
+      "post": {
+        "tags": [
+          "Capturas"
+        ],
+        "summary": "Marca um item sinalizado como duplicata para ser mantido como novo",
+        "operationId": "manterItemCapturaComoNovo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Captura atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapturaResposta"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Captura ou item não encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Captura já confirmada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/capturas/{id}/itens/{itemId}/confirmar-interpretacao": {
+      "post": {
+        "tags": [
+          "Capturas"
+        ],
+        "summary": "Confirma a interpretação de um item sinalizado como ambíguo",
+        "operationId": "confirmarInterpretacaoItemCaptura",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Captura atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapturaResposta"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Captura ou item não encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Captura já confirmada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/capturas/{id}/confirmar": {
+      "post": {
+        "tags": [
+          "Capturas"
+        ],
+        "summary": "Confirma explicitamente itens prontos (tarefas), de forma idempotente",
+        "operationId": "confirmarCaptura",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmarCapturaRequisicao"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Itens prontos criados; pendentes permanecem no rascunho",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmacaoResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Chave de confirmação vazia/longa ou id inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Captura não encontrada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Não há itens prontos, captura já confirmada ou chave usada em outra captura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/logout": {
       "post": {
         "tags": [
@@ -714,6 +1069,196 @@
           }
         },
         "security": []
+      }
+    },
+    "/api/v1/capturas/{id}/itens/{itemId}": {
+      "delete": {
+        "tags": [
+          "Capturas"
+        ],
+        "summary": "Descartar um item do rascunho sem gravar nada no domínio",
+        "operationId": "descartarItemCaptura",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Captura atualizada sem o item",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapturaResposta"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Captura ou item não encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Captura já confirmada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Capturas"
+        ],
+        "summary": "Edita tipo, título e campos de estudo de um item do rascunho",
+        "operationId": "editarItemCaptura",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditarItemCapturaRequisicao"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Captura atualizada com status recalculados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapturaResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo inválido ou id com formato inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Captura ou item não encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Captura já confirmada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       }
     },
     "/api/v1/hoje": {
@@ -857,6 +1402,52 @@
         ]
       }
     },
+    "/api/v1/capturas/rascunho": {
+      "get": {
+        "tags": [
+          "Capturas"
+        ],
+        "summary": "Lê o rascunho de captura aberto, se houver",
+        "operationId": "lerRascunhoCaptura",
+        "responses": {
+          "200": {
+            "description": "Rascunho aberto ou captura=null",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RascunhoResposta"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/session": {
       "get": {
         "tags": [
@@ -933,6 +1524,76 @@
           },
           "404": {
             "description": "Compromisso não encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/capturas/{id}": {
+      "delete": {
+        "tags": [
+          "Capturas"
+        ],
+        "summary": "Descarta um rascunho aberto e seus itens sem gravar nada no domínio",
+        "operationId": "descartarCaptura",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Rascunho descartado"
+          },
+          "401": {
+            "description": "Sem sessão autenticada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado ou CSRF inválido",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Captura não encontrada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Captura já confirmada não pode ser descartada",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1265,6 +1926,266 @@
           "tarefaId"
         ]
       },
+      "CriarCapturaRequisicao": {
+        "type": "object",
+        "description": "Texto em português para interpretar como rascunho de captura, com chave de idempotência fornecida pelo cliente.",
+        "properties": {
+          "texto": {
+            "type": "string",
+            "description": "Texto original em português (até 4000 caracteres). Não é alterado pelas edições dos itens.",
+            "example": "Estudar 40 min de estatística; ligar para o dentista",
+            "maxLength": 4000,
+            "minLength": 0
+          },
+          "chaveIdempotencia": {
+            "type": "string",
+            "description": "Chave de idempotência da criação; reenviar com o mesmo texto devolve o mesmo rascunho sem duplicar itens.",
+            "example": "3f0b7c1e-6f2a-4f70-9b8b-0c1d2e3f4a5b",
+            "maxLength": 120,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "chaveIdempotencia",
+          "texto"
+        ]
+      },
+      "CapturaResposta": {
+        "type": "object",
+        "description": "Rascunho de captura com texto original preservado e itens avaliados.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "textoOriginal": {
+            "type": "string",
+            "description": "Texto original em português, preservado sem alterações."
+          },
+          "status": {
+            "type": "string",
+            "description": "Estado da captura: aberta (rascunho) ou confirmada.",
+            "enum": [
+              "aberta",
+              "confirmada"
+            ]
+          },
+          "criadaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "atualizadaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemCapturaResposta"
+            }
+          }
+        },
+        "required": [
+          "atualizadaEm",
+          "criadaEm",
+          "id",
+          "itens",
+          "status",
+          "textoOriginal"
+        ]
+      },
+      "ErroDeItemCapturaResposta": {
+        "type": "object",
+        "description": "Erro de validação de um campo do item da captura.",
+        "properties": {
+          "campo": {
+            "type": "string",
+            "description": "Campo inválido: titulo, estimativaMinutos ou referenciaUrl.",
+            "example": "titulo"
+          },
+          "mensagem": {
+            "type": "string",
+            "description": "Mensagem legível do erro.",
+            "example": "Informe um título para o item."
+          }
+        },
+        "required": [
+          "campo",
+          "mensagem"
+        ]
+      },
+      "ItemCapturaResposta": {
+        "type": "object",
+        "description": "Item editável de uma captura, com status calculado e erros por campo.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ordem": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Posição original do item na captura (base 0)."
+          },
+          "trecho": {
+            "type": "string",
+            "description": "Trecho original do texto que originou o item."
+          },
+          "tipo": {
+            "type": "string",
+            "description": "Tipo do item: tarefa ou estudo.",
+            "enum": [
+              "tarefa",
+              "estudo"
+            ]
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "estimativaMinutos": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Duração estimada em minutos (estudo), ou null."
+          },
+          "referenciaUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Referência externa (estudo), ou null."
+          },
+          "origemAmbigua": {
+            "type": "boolean",
+            "description": "true quando a frase de origem foi classificada como ambígua."
+          },
+          "ambiguidadeResolvida": {
+            "type": "boolean",
+            "description": "true quando o usuário confirmou a interpretação da frase ambígua."
+          },
+          "forcarNovo": {
+            "type": "boolean",
+            "description": "true quando o usuário escolheu manter o item como novo apesar de duplicata."
+          },
+          "status": {
+            "type": "string",
+            "description": "Status calculado: pronto, pendente_duplicata, pendente_revisao, pendente_estudo ou invalido.",
+            "enum": [
+              "pronto",
+              "pendente_duplicata",
+              "pendente_revisao",
+              "pendente_estudo",
+              "invalido"
+            ]
+          },
+          "motivo": {
+            "type": "string",
+            "description": "Motivo legível do status (vazio quando pronto)."
+          },
+          "erros": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ErroDeItemCapturaResposta"
+            }
+          }
+        },
+        "required": [
+          "ambiguidadeResolvida",
+          "erros",
+          "estimativaMinutos",
+          "forcarNovo",
+          "id",
+          "motivo",
+          "ordem",
+          "origemAmbigua",
+          "referenciaUrl",
+          "status",
+          "tipo",
+          "titulo",
+          "trecho"
+        ]
+      },
+      "ConfirmarCapturaRequisicao": {
+        "type": "object",
+        "description": "Chave de idempotência da confirmação explícita de itens prontos.",
+        "properties": {
+          "chaveIdempotencia": {
+            "type": "string",
+            "description": "Chave de idempotência da confirmação; reenviar a mesma chave devolve o resultado salvo sem criar itens de novo.",
+            "example": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+            "maxLength": 120,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "chaveIdempotencia"
+        ]
+      },
+      "ConfirmacaoResposta": {
+        "type": "object",
+        "description": "Resultado idempotente da confirmação: itens criados e rascunho restante, se houver pendências.",
+        "properties": {
+          "capturaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chaveIdempotencia": {
+            "type": "string"
+          },
+          "itensCriados": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemCriadoResposta"
+            }
+          },
+          "captura": {
+            "description": "Captura aberta remanescente com itens pendentes, ou null quando o rascunho foi concluído.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CapturaResposta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "captura",
+          "capturaId",
+          "chaveIdempotencia",
+          "itensCriados"
+        ]
+      },
+      "ItemCriadoResposta": {
+        "type": "object",
+        "description": "Item criado no domínio de destino por uma confirmação explícita.",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "description": "Tipo do item criado: tarefa.",
+            "enum": [
+              "tarefa",
+              "estudo"
+            ]
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "referenciaId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id do registro criado no domínio de destino."
+          }
+        },
+        "required": [
+          "referenciaId",
+          "tipo",
+          "titulo"
+        ]
+      },
       "LoginRequisicao": {
         "type": "object",
         "description": "Credenciais do usuário local provisionado.",
@@ -1304,6 +2225,53 @@
         "required": [
           "autenticado",
           "usuario"
+        ]
+      },
+      "EditarItemCapturaRequisicao": {
+        "type": "object",
+        "description": "Edição dos campos de um item da captura (valores inválidos são sinalizados).",
+        "properties": {
+          "titulo": {
+            "type": "string",
+            "description": "Título do item; pode estar vazio ou longo no rascunho (status inválido), mas deve existir como string.",
+            "example": "Ligar para o dentista",
+            "maxLength": 2000,
+            "minLength": 0
+          },
+          "tipo": {
+            "type": "string",
+            "description": "Tipo do item: tarefa ou estudo.",
+            "enum": [
+              "tarefa",
+              "estudo"
+            ],
+            "example": "tarefa",
+            "minLength": 1,
+            "pattern": "tarefa|estudo"
+          },
+          "estimativaMinutos": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Duração estimada em minutos (estudo); inteiro entre 1 e 1440.",
+            "example": 40
+          },
+          "referenciaUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Referência externa http(s) opcional (estudo).",
+            "example": "https://exemplo.org/material",
+            "maxLength": 2000,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "tipo",
+          "titulo"
         ]
       },
       "DescobertaResposta": {
@@ -1595,6 +2563,26 @@
         "required": [
           "ativa",
           "sessao"
+        ]
+      },
+      "RascunhoResposta": {
+        "type": "object",
+        "description": "Rascunho de captura aberto, se houver.",
+        "properties": {
+          "captura": {
+            "description": "Captura aberta ou null quando não há rascunho.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CapturaResposta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "captura"
         ]
       }
     },

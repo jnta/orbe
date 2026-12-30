@@ -19,4 +19,6 @@ public interface TarefaRepositorio {
   List<Tarefa> listar();
 
   int contarConcluidasEntre(Instant inicioInclusivo, Instant fimExclusivo);
+
+  Optional<Tarefa> buscarPorTituloIgnorandoCaixa(String titulo);
 }

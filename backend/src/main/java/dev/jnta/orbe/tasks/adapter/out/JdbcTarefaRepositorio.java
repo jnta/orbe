@@ -123,6 +123,21 @@ public class JdbcTarefaRepositorio implements TarefaRepositorio {
     return total;
   }
 
+  @Override
+  public Optional<Tarefa> buscarPorTituloIgnorandoCaixa(String titulo) {
+    return jdbc.sql(
+            """
+            SELECT id, titulo, status, criada_em, atualizada_em, versao
+              FROM tarefas
+             WHERE lower(btrim(titulo)) = lower(btrim(:titulo))
+             ORDER BY criada_em ASC, id ASC
+             LIMIT 1
+            """)
+        .param("titulo", titulo)
+        .query(JdbcTarefaRepositorio::mapear)
+        .optional();
+  }
+
   private static Tarefa mapear(ResultSet rs, int linha) throws SQLException {
     return new Tarefa(
         rs.getObject("id", UUID.class),

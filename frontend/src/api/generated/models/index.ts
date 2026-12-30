@@ -1,18 +1,27 @@
 /* tslint:disable */
 /* eslint-disable */
+export * from './CapturaResposta';
 export * from './CompromissoResposta';
+export * from './ConfirmacaoResposta';
+export * from './ConfirmarCapturaRequisicao';
+export * from './CriarCapturaRequisicao';
 export * from './CriarCompromissoRequisicao';
 export * from './CriarTarefaRequisicao';
 export * from './DescobertaResposta';
+export * from './EditarItemCapturaRequisicao';
 export * from './ErroDeCampo';
+export * from './ErroDeItemCapturaResposta';
 export * from './HojeResposta';
 export * from './IndicadoresResposta';
 export * from './IniciarFocoRequisicao';
 export * from './IntervaloResposta';
+export * from './ItemCapturaResposta';
+export * from './ItemCriadoResposta';
 export * from './LoginRequisicao';
 export * from './ProblemDetails';
 export * from './ProximaTarefaResposta';
 export * from './ProximoCompromissoResposta';
+export * from './RascunhoResposta';
 export * from './RegistroDescobertaResposta';
 export * from './RespostaSessao';
 export * from './SessaoAtivaResposta';
