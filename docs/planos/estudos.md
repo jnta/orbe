@@ -1,6 +1,6 @@
 # Plano técnico — Estudos (#9)
 
-- **Status:** implementado na branch `feat/estudos` (worktree `/home/jnta/Documents/Code/worktrees/orbe-estudos`), 30/12/2026; aguardando revisão independente + verify da Orbe · Prova e decisão de PR/merge do 👑 Orbe
+- **Status:** concluído; 2ª rodada da revisão independente + verify APPROVE em `772e989`; PR #19 mergeado em `main` (`e4be080`, 30/12/2026); aguardando homologação de Jonata
 - **Data:** 30/12/2026
 - **Base:** `origin/main` em `1cca7d3` (inclui Hoje real #7, Captura textual #8 corrigida e Polimento de frontend #15)
 - **Issue:** [#9 Estudos — mesa de estudos, fila, referência externa, sessões e próxima revisão](https://github.com/jnta/orbe/issues/9)
