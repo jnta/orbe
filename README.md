@@ -126,7 +126,7 @@ Estratégia completa no [ADR 0002](docs/adr/0002-verificacao-gates.md). Comandos
 | Comando | O que roda |
 | --- | --- |
 | `make check` | Backend: compilação com Error Prone + NullAway, Spotless, ArchUnit, Spring Modulith `verify`, domínio JUnit 5 + AssertJ + jqwik. Frontend: `tsc --noEmit` strict, ESLint, Prettier, Knip, dependency-cruiser, Vitest. |
-| `make integration` | Testcontainers PostgreSQL real: migrações Flyway (identity, tasks, today, capture), adapters JDBC, casos de uso, duração com pausa e recorte diário, idempotência de iniciar/encerrar, auth/CSRF/401, 401 após logout, 429 do rate limit, CRUD/validação/CSRF de compromissos, agregação e descoberta de Hoje, captura (interpretação, edição/validação, parcial, duplicata, estudo pendente, idempotência de criação/confirmação, descarte, OpenAPI), isolamento Modulith/ArchUnit. |
+| `make integration` | Testcontainers PostgreSQL real: migrações Flyway (identity, tasks, today, capture), adapters JDBC, casos de uso, duração com pausa e recorte diário, idempotência de iniciar/encerrar, auth/CSRF/401, 401 após logout, 429 do rate limit, CRUD/validação/CSRF de compromissos, agregação e descoberta de Hoje, captura (interpretação inclusive acentos em caixa alta, edição/validação, parcial, duplicata, estudo pendente, idempotência de criação/confirmação sob concorrência sem 500/duplicatas, descarte, OpenAPI), isolamento Modulith/ArchUnit. |
 | `make build` | `bootJar` + build de produção do frontend (Vite). |
 | `make e2e` | Build + Playwright + axe default no fluxo crítico de Tasks/Focus (login → criar tarefa → iniciar → pausar → retomar → trocar rota → reload com timer restaurado/avançando → encerrar → reload → histórico/concluir), em Hoje (sem evidência com zero observado, validação acessível, criar/remover/desfazer/persistir; com evidência abrindo/fechando registros por teclado com período e sem causalidade) e em Captura (botão/atalho `C`, foco/Esc, foco em andamento correndo, interpretar por `Ctrl+Enter`, editar/inválido, duplicata/estudo pendentes sem bloquear, confirmar parcial, rascunho preservado no reload, revisar pendentes, descartar com confirmação; validação vazia, erro/retry mantendo texto), em 1440×900 e 390×844, com backend real e PostgreSQL descartável. |
 | `make gate-pr` | `check` + `integration` + `e2e`. |
@@ -140,12 +140,12 @@ Medição em 30/12/2026, máquina de desenvolvimento de 16 threads (i7-1260P, 15
 
 | Etapa | Comando | Tempo real |
 | --- | --- | --- |
-| Check local | `make check` | 12,43 s (backend Gradle up-to-date; frontend completo) |
-| Gate de PR do zero | `make clean && make gate-pr` | 106,81 s (e2e 10/10 em 47,4 s) |
-| Gate de PR completo (aquecido) | `make gate-pr` | 65,85 s (e2e 10/10 em 47,0 s) |
-| Gate profundo (PIT) | `make mutation` | 16,33 s |
+| Check local | `make check` | 12,12 s (backend Gradle up-to-date; frontend completo) |
+| Gate de PR do zero | `make clean && make gate-pr` | 106,97 s (e2e 10/10 em 46,7 s) |
+| Gate de PR completo (aquecido) | `make gate-pr` | 70,29 s (e2e 10/10 em 51,5 s) |
+| Gate profundo (PIT) | `make mutation` | 16,08 s |
 
-O gate local fica bem abaixo do alvo de ~90 s e o gate de PR completo abaixo do alvo de ~8–10 min. Contagens atuais: 98 testes rápidos de backend (domínio/arquitetura/Modulith), 18 testes de integração, 28 testes Vitest no frontend (7 arquivos) e 10 execuções e2e (5 cenários × 1440×900 e 390×844) com axe default sem violações. PIT em `tasks.domain`: 143 mutantes, 131 mortos (**92%**), 174/174 linhas cobertas, threshold 85%.
+O gate local fica bem abaixo do alvo de ~90 s e o gate de PR completo abaixo do alvo de ~8–10 min. Contagens atuais: 99 testes rápidos de backend (domínio/arquitetura/Modulith), 20 testes de integração, 28 testes Vitest no frontend (7 arquivos) e 10 execuções e2e (5 cenários × 1440×900 e 390×844) com axe default sem violações. PIT em `tasks.domain`: 143 mutantes, 131 mortos (**92%**), 174/174 linhas cobertas, threshold 85%.
 
 Limitações conhecidas deste recorte: sessão e limite de tentativas vivem em memória (um processo; limitador com TTL e teto de chaves); indicadores de Hoje são anuláveis no contrato/UI, mas no backend atual estão sempre disponíveis e retornam `0` observado sem registros; Hoje não atualiza sozinho na virada da meia-noite; a captura mantém um único rascunho aberto por servidor, itens `Estudo` ficam pendentes até o #9, não há `Desfazer` pós-confirmar nem tela de histórico de capturas, a interpretação é determinística (sem IA/rede, sem extração de URL) e o PIT profundo cobre apenas `tasks.domain`; o PWA cobre shell/assets e não implementa dados offline/outbox; o e2e local exige Docker no host; não há testes contra provedores externos (nenhum foi integrado).
 
