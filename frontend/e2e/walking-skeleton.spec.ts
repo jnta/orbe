@@ -1,32 +1,26 @@
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-const usuario = process.env.ORBE_E2E_USER;
-const senha = process.env.ORBE_E2E_PASSWORD;
-const senhaBanco = process.env.ORBE_E2E_DB_PASSWORD;
-
-if (usuario === undefined || senha === undefined || senhaBanco === undefined) {
-  throw new Error(
-    'Variáveis de e2e ausentes; rode o fluxo pelo script (npm run e2e / scripts/e2e.mjs).',
-  );
+function exigirEnv(valor: string | undefined, nome: string): string {
+  if (valor === undefined) {
+    throw new Error(
+      `Variável ${nome} ausente; rode o fluxo pelo script (npm run e2e / scripts/e2e.mjs).`,
+    );
+  }
+  return valor;
 }
 
-function limparBanco() {
+const usuario = exigirEnv(process.env.ORBE_E2E_USER, 'ORBE_E2E_USER');
+const senha = exigirEnv(process.env.ORBE_E2E_PASSWORD, 'ORBE_E2E_PASSWORD');
+const senhaBanco = exigirEnv(process.env.ORBE_E2E_DB_PASSWORD, 'ORBE_E2E_DB_PASSWORD');
+
+function executarSql(sql: string) {
   execFileSync(
     'docker',
-    [
-      'exec',
-      'orbe-e2e-pg',
-      'psql',
-      '-U',
-      'orbe',
-      '-d',
-      'orbe',
-      '-c',
-      'TRUNCATE TABLE intervalos_sessao, sessoes_foco, tarefas RESTART IDENTITY CASCADE',
-    ],
+    ['exec', 'orbe-e2e-pg', 'psql', '-U', 'orbe', '-d', 'orbe', '-v', 'ON_ERROR_STOP=1', '-c', sql],
     {
       env: { ...process.env, PGPASSWORD: senhaBanco },
       stdio: 'ignore',
@@ -34,11 +28,108 @@ function limparBanco() {
   );
 }
 
+function limparBanco() {
+  executarSql(
+    'TRUNCATE TABLE intervalos_sessao, sessoes_foco, tarefas, today_compromissos RESTART IDENTITY CASCADE',
+  );
+}
+
 async function verificarAxe(page: Page, contexto: string) {
-  const resultado = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
+  const resultado = await new AxeBuilder({ page }).analyze();
   expect(resultado.violations, `axe (${contexto})`).toEqual([]);
+}
+
+async function verificarSemOverflow(page: Page, contexto: string) {
+  const temOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(temOverflow, `overflow horizontal (${contexto})`).toBe(false);
+}
+
+async function entrar(page: Page) {
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByLabel('Usuário', { exact: true }).fill(usuario);
+  await page.getByLabel('Senha', { exact: true }).fill(senha);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { name: 'Hoje', level: 1 })).toBeVisible();
+}
+
+function diaLocalSaoPaulo(): string {
+  const partes = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const ano = partes.find((parte) => parte.type === 'year')?.value;
+  const mes = partes.find((parte) => parte.type === 'month')?.value;
+  const dia = partes.find((parte) => parte.type === 'day')?.value;
+  if (ano === undefined || mes === undefined || dia === undefined) {
+    throw new Error('Não foi possível calcular o dia local de São Paulo.');
+  }
+  return `${ano}-${mes}-${dia}`;
+}
+
+function adicionarDias(diaIso: string, dias: number): string {
+  const [ano, mes, dia] = diaIso.split('-').map(Number);
+  if (ano === undefined || mes === undefined || dia === undefined) {
+    throw new Error(`Dia inválido: ${diaIso}`);
+  }
+  return new Date(Date.UTC(ano, mes - 1, dia + dias)).toISOString().slice(0, 10);
+}
+
+function minutosLocaisAgora(): number {
+  const partes = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'America/Sao_Paulo',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date());
+  const hora = Number(partes.find((parte) => parte.type === 'hour')?.value);
+  const minuto = Number(partes.find((parte) => parte.type === 'minute')?.value);
+  return hora * 60 + minuto;
+}
+
+function horaDeMinutos(minutos: number): string {
+  return `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
+}
+
+function textoMinutos(totalMinutos: number): string {
+  const horas = Math.floor(totalMinutos / 60);
+  const minutos = totalMinutos % 60;
+  if (horas === 0) return `${minutos} min`;
+  if (minutos === 0) return `${horas} h`;
+  return `${horas} h ${minutos} min`;
+}
+
+function semearEvidenciaDeFoco() {
+  const hoje = diaLocalSaoPaulo();
+  const tarefaAberta = randomUUID();
+  const tarefaConcluida = randomUUID();
+  const sql: string[] = [];
+
+  sql.push(
+    `INSERT INTO tarefas (id, titulo, status, criada_em, atualizada_em, versao) VALUES ('${tarefaAberta}', 'Estudar para prova', 'aberta', '${adicionarDias(hoje, -20)}T09:00:00-03:00', '${adicionarDias(hoje, -20)}T09:00:00-03:00', 0)`,
+    `INSERT INTO tarefas (id, titulo, status, criada_em, atualizada_em, versao) VALUES ('${tarefaConcluida}', 'Enviar relatório', 'concluida', '${hoje}T09:00:00-03:00', '${hoje}T11:30:00-03:00', 1)`,
+  );
+
+  const inserirSessao = (dia: string, inicio: string, fim: string) => {
+    const sessaoId = randomUUID();
+    const intervaloId = randomUUID();
+    sql.push(
+      `INSERT INTO sessoes_foco (id, tarefa_id, status, iniciada_em, encerrada_em, versao) VALUES ('${sessaoId}', '${tarefaAberta}', 'encerrada', '${dia}T${inicio}:00-03:00', '${dia}T${fim}:00-03:00', 1)`,
+      `INSERT INTO intervalos_sessao (id, sessao_id, sequencia, tipo, inicio_em, fim_em) VALUES ('${intervaloId}', '${sessaoId}', 0, 'trabalho', '${dia}T${inicio}:00-03:00', '${dia}T${fim}:00-03:00')`,
+    );
+  };
+
+  for (let i = 0; i < 4; i++) {
+    inserirSessao(adicionarDias(hoje, -(i + 1)), '10:00', '11:00');
+    inserirSessao(adicionarDias(hoje, -(8 + i)), '10:00', '10:30');
+  }
+  inserirSessao(hoje, '00:10', '00:30');
+  executarSql(sql.join('; '));
 }
 
 test.beforeEach(() => {
@@ -53,7 +144,7 @@ test('fluxo crítico Tasks/Focus: login, tarefa, foco com pausa, troca de rota, 
   await expect(page.getByRole('heading', { name: 'Entrar no Orbe' })).toBeVisible();
   await verificarAxe(page, 'login');
 
-  await page.getByLabel('Usuário').fill(usuario);
+  await page.getByLabel('Usuário', { exact: true }).fill(usuario);
   const senhaInput = page.getByLabel('Senha', { exact: true });
   await senhaInput.fill(senha);
   const botaoToggle = page.locator('button[aria-controls="login-senha"]');
@@ -65,10 +156,7 @@ test('fluxo crítico Tasks/Focus: login, tarefa, foco com pausa, troca de rota, 
   const caixaToggle = await botaoToggle.boundingBox();
   expect(caixaToggle?.width ?? 0).toBeGreaterThanOrEqual(44);
   expect(caixaToggle?.height ?? 0).toBeGreaterThanOrEqual(44);
-  const temOverflowHorizontal = await page.evaluate(
-    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
-  );
-  expect(temOverflowHorizontal).toBe(false);
+  await verificarSemOverflow(page, 'login');
 
   await senhaInput.focus();
   await page.keyboard.press('Tab');
@@ -107,9 +195,10 @@ test('fluxo crítico Tasks/Focus: login, tarefa, foco com pausa, troca de rota, 
   await page.getByRole('button', { name: 'Entrar' }).click();
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('heading', { name: 'Hoje' })).toBeVisible();
-  await expect(page.locator('.today-focus')).toContainText('Sem registro');
+  await expect(page.getByRole('heading', { name: 'Hoje', level: 1 })).toBeVisible();
+  await expect(page.locator('.compromisso-proximo')).toContainText('Sem registro');
   await verificarAxe(page, 'Hoje vazio');
+  await verificarSemOverflow(page, 'Hoje vazio');
 
   await page.getByRole('link', { name: 'Tasks', exact: true }).click();
   await expect(page).toHaveURL(/\/tasks$/);
@@ -150,16 +239,17 @@ test('fluxo crítico Tasks/Focus: login, tarefa, foco com pausa, troca de rota, 
 
   await page.getByRole('link', { name: 'Hoje', exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('heading', { name: 'Hoje' })).toBeVisible();
-  await expect(page.locator('.today-focus .today-focus__title')).toHaveText(titulo);
-  await expect(page.locator('.today-focus .timer')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Hoje', level: 1 })).toBeVisible();
+  await expect(page.locator('.foco-atual .foco-atual__titulo')).toHaveText(titulo);
+  await expect(page.locator('.foco-atual .foco-atual__timer')).toBeVisible();
   await expect(page.getByRole('link', { name: /Em foco/ })).toBeVisible();
   await verificarAxe(page, 'Hoje com foco');
+  await verificarSemOverflow(page, 'Hoje com foco');
 
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Hoje' })).toBeVisible();
-  await expect(page.locator('.today-focus .today-focus__title')).toHaveText(titulo);
-  const timerAposReload = page.locator('.today-focus .timer');
+  await expect(page.getByRole('heading', { name: 'Hoje', level: 1 })).toBeVisible();
+  await expect(page.locator('.foco-atual .foco-atual__titulo')).toHaveText(titulo);
+  const timerAposReload = page.locator('.foco-atual .foco-atual__timer');
   await expect(timerAposReload).toBeVisible();
   const textoAposReload = (await timerAposReload.textContent()) ?? '';
   expect(textoAposReload).not.toBe('');
@@ -190,4 +280,176 @@ test('fluxo crítico Tasks/Focus: login, tarefa, foco com pausa, troca de rota, 
   await expect(itemConcluido.getByRole('button')).toHaveCount(0);
   await expect(page.locator('.history-list')).toContainText(titulo);
   await verificarAxe(page, 'Tasks final');
+});
+
+test('Hoje sem evidência: zero observado, validação acessível, criar/remover com desfazer e persistência', async ({
+  page,
+}) => {
+  await entrar(page);
+  await expect(page.getByText('Orbe · Sinal')).toHaveCount(0);
+  await expect(page.getByText(/Ainda não há histórico comparável suficiente/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Próximo compromisso' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Foco em andamento' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Próxima tarefa' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Agenda de hoje' })).toBeVisible();
+  await expect(page.getByText('Sem registro', { exact: true }).first()).toBeVisible();
+
+  const focoIndicador = page.locator('.indicador').filter({ hasText: 'Tempo de foco hoje' });
+  await expect(focoIndicador).toContainText('0 min');
+  await expect(focoIndicador).toContainText('Nenhuma sessão registrada hoje.');
+  const reservadoIndicador = page
+    .locator('.indicador')
+    .filter({ hasText: 'Tempo reservado na agenda' });
+  await expect(reservadoIndicador).toContainText('0 min');
+  await expect(reservadoIndicador).toContainText('Nenhum compromisso com duração hoje.');
+  const concluidasIndicador = page.locator('.indicador').filter({ hasText: 'Tarefas concluídas' });
+  await expect(concluidasIndicador.locator('.indicador__valor')).toHaveText('0');
+  await expect(concluidasIndicador).toContainText('Nenhuma tarefa concluída hoje.');
+  await verificarAxe(page, 'Hoje zerado');
+  await verificarSemOverflow(page, 'Hoje zerado');
+
+  await page.getByRole('button', { name: 'Adicionar compromisso' }).click();
+  const tituloInput = page.getByLabel('Título', { exact: true });
+  await expect(tituloInput).toBeFocused();
+
+  await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Informe o título do compromisso.');
+  await expect(tituloInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(tituloInput).toHaveAttribute('aria-describedby', 'erro-compromisso');
+  await expect(tituloInput).toBeFocused();
+  await verificarAxe(page, 'Hoje erro de validação');
+
+  const agoraMin = minutosLocaisAgora();
+  const inicioMin = Math.min(agoraMin + 1, 23 * 60 + 58);
+  const fimMin = 23 * 60 + 59;
+  const inicioConsulta = horaDeMinutos(inicioMin);
+  const fimConsulta = horaDeMinutos(fimMin);
+  const duracaoConsultaMin = fimMin - inicioMin;
+  const textoReservado = textoMinutos(duracaoConsultaMin);
+  const proximoVisivel = inicioMin > agoraMin;
+
+  await tituloInput.fill('Consulta de rotina');
+  const inicioInput = page.getByLabel('Início', { exact: true });
+  const fimInput = page.getByLabel('Fim (opcional)', { exact: true });
+  await inicioInput.fill(inicioConsulta);
+  await fimInput.fill(inicioConsulta);
+  await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('O fim deve ser posterior ao início.');
+  await expect(fimInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(fimInput).toBeFocused();
+
+  await fimInput.fill(fimConsulta);
+  await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
+  const itemConsulta = page.locator('.agenda-item').filter({ hasText: 'Consulta de rotina' });
+  await expect(itemConsulta).toBeVisible();
+  await expect(itemConsulta).toContainText(`${inicioConsulta}–${fimConsulta}`);
+  if (proximoVisivel) {
+    await expect(page.locator('.compromisso-proximo')).toContainText(
+      `${inicioConsulta}–${fimConsulta}`,
+    );
+    await expect(page.locator('.compromisso-proximo')).toContainText('Consulta de rotina');
+  }
+  await expect(reservadoIndicador).toContainText(textoReservado);
+  await expect(reservadoIndicador).toContainText('1 compromisso no dia.');
+
+  await tituloInput.fill('Ligar para o banco');
+  await inicioInput.fill('00:01');
+  await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
+  const itemSemFim = page.locator('.agenda-item').filter({ hasText: 'Ligar para o banco' });
+  await expect(itemSemFim).toBeVisible();
+  await expect(itemSemFim).toContainText('Fim não informado · fica fora do tempo reservado');
+  await expect(reservadoIndicador).toContainText(textoReservado);
+  await expect(reservadoIndicador).toContainText('1 compromisso sem duração não entra no total.');
+
+  await page.reload();
+  await expect(
+    page.locator('.agenda-item').filter({ hasText: 'Consulta de rotina' }),
+  ).toBeVisible();
+  await expect(
+    page.locator('.agenda-item').filter({ hasText: 'Ligar para o banco' }),
+  ).toBeVisible();
+  await expect(reservadoIndicador).toContainText(textoReservado);
+
+  await page
+    .getByRole('button', { name: 'Remover compromisso: Consulta de rotina', exact: true })
+    .click();
+  await expect(page.locator('.agenda-item').filter({ hasText: 'Consulta de rotina' })).toHaveCount(
+    0,
+  );
+  await expect(page.locator('.page > .sr-only[role="status"]')).toContainText(
+    'Compromisso “Consulta de rotina” removido.',
+  );
+  await expect(page.getByRole('button', { name: 'Desfazer', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
+  await expect(
+    page.locator('.agenda-item').filter({ hasText: 'Consulta de rotina' }),
+  ).toBeVisible();
+  await expect(page.locator('.page > .sr-only[role="status"]')).toContainText(
+    'Compromisso “Consulta de rotina” restaurado.',
+  );
+
+  await page
+    .getByRole('button', { name: 'Remover compromisso: Consulta de rotina', exact: true })
+    .click();
+  await expect(page.locator('.agenda-item').filter({ hasText: 'Consulta de rotina' })).toHaveCount(
+    0,
+  );
+  await page.reload();
+  await expect(
+    page.locator('.agenda-item').filter({ hasText: 'Ligar para o banco' }),
+  ).toBeVisible();
+  await expect(page.locator('.agenda-item').filter({ hasText: 'Consulta de rotina' })).toHaveCount(
+    0,
+  );
+  await expect(reservadoIndicador).toContainText('0 min');
+  await verificarAxe(page, 'Hoje após remoção');
+  await verificarSemOverflow(page, 'Hoje após remoção');
+});
+
+test('Hoje com evidência: descoberta contextual com período, registros e sem causalidade', async ({
+  page,
+}) => {
+  semearEvidenciaDeFoco();
+  await entrar(page);
+
+  await expect(page.getByText('Orbe · Sinal')).toBeVisible();
+  const tituloSinal = page.locator('#sinal-titulo');
+  await expect(tituloSinal).toContainText(/O foco registrado de .* somou 4 h, contra 2 h de .*\./);
+  await expect(page.getByText(/Ainda não há histórico comparável/)).toHaveCount(0);
+  const botaoRegistros = page.getByRole('button', { name: 'Abrir registros' });
+  await expect(botaoRegistros).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('table')).toHaveCount(0);
+
+  const focoIndicador = page.locator('.indicador').filter({ hasText: 'Tempo de foco hoje' });
+  await expect(focoIndicador).toContainText('20 min');
+  const concluidasIndicador = page.locator('.indicador').filter({ hasText: 'Tarefas concluídas' });
+  await expect(concluidasIndicador.locator('.indicador__valor')).toHaveText('1');
+  await expect(page.locator('.compromisso-proximo')).toContainText('Sem registro');
+  await expect(page.getByRole('heading', { name: 'Próxima tarefa' })).toBeVisible();
+  await expect(page.locator('.tarefa-proxima')).toContainText('Estudar para prova');
+  await verificarAxe(page, 'Hoje com descoberta');
+  await verificarSemOverflow(page, 'Hoje com descoberta');
+
+  await botaoRegistros.focus();
+  await page.keyboard.press('Enter');
+  const botaoFechar = page.getByRole('button', { name: 'Fechar registros' });
+  await expect(botaoFechar).toHaveAttribute('aria-expanded', 'true');
+  await expect(botaoFechar).toBeFocused();
+  const tabela = page.getByRole('table');
+  await expect(tabela).toBeVisible();
+  await expect(tabela).toContainText('Registros de origem');
+  await expect(tabela.locator('tbody tr')).toHaveCount(8);
+  await expect(tabela).toContainText('Atual');
+  await expect(tabela).toContainText('Anterior');
+  await expect(tabela).toContainText('Total de');
+  await expect(page.getByText(/não indicam causa/).first()).toBeVisible();
+  await verificarAxe(page, 'Hoje com registros abertos');
+  await verificarSemOverflow(page, 'Hoje com registros abertos');
+
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: 'Abrir registros' })).toBeFocused();
+  await expect(page.getByRole('table')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Abrir registros' }).click();
+  await expect(page.getByRole('table')).toBeVisible();
 });

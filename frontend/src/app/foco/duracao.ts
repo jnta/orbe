@@ -32,14 +32,6 @@ export function formatarDataHora(iso: string): string {
   return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(data);
 }
 
-export function formatarDataLonga(data: Date): string {
-  return new Intl.DateTimeFormat('pt-BR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  }).format(data);
-}
-
 export function mensagemDeErro(erro: unknown): string {
   if (erro instanceof Error && erro.message.length > 0) return erro.message;
   return 'Não foi possível concluir a ação.';
