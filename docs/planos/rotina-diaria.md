@@ -317,17 +317,28 @@ Critério de verificação: em ambas as larguras, `document.documentElement.scro
 - Perguntas opcionais no fim da sessão de estudo (concluiu? dificuldade? próxima revisão?), com `Não informar` como padrão e conclusão só por escolha explícita.
 - Estados de erro preservam última leitura com data/hora quando disponível; carregamento com altura reservada.
 
-### Em aberto — decisão para o Maestro/Jonata ou plano técnico
+### Decisões do líder (registradas em 30/12/2026)
 
-1. **Critério exato de evidência mínima** para a descoberta contextual (a proposta de 4 dias/semana é ponto de partida; impacto em dados históricos e linguagem da descoberta).
-2. **Regra reproduzível de “próxima tarefa”** no backend: ordem de criação vs. outro critério (não há prazo/prioridade no recorte atual de Tasks).
-3. **Item de Estudos como entidade própria de `study` ou tarefa compartilhada de Tasks com metadados de estudo.** A issue #9 descreve item no módulo `study`; o DS 2.0 menciona fila de tarefas compartilhadas filtradas por Estudos. O visual é o mesmo; a decisão afeta o plano técnico/API.
-4. **Próxima revisão:** data manual (+ dica +7 dias) é suficiente para esta onda ou o produto quer uma regra automática simples (ex.: intervalo fixo por sessão)? Não presumir domínio nem algoritmo adaptativo.
-5. **Persistência de rascunho de captura** entre fechamento/recarregamento (backend vs. apenas cliente) e política de retenção; impacta idempotência e badge de pendência.
-6. **Confirmação de remoção de compromisso:** `Desfazer` imediato (proposto) ou confirmação prévia?
-7. **Formato da resposta de “tempo reservado”** quando há compromisso sem fim: excluir do total com aviso (proposto) ou exigir fim? Também define o contrato de `null` vs `0`.
-8. **Contrato de `0` × `Sem registro`:** confirmar que a API devolverá valores distinguíveis (`0` observado, `null`/ausente para dado inexistente) para não haver ambiguidade na UI.
-9. **“Desfazer” após confirmar captura:** o DS pede desfazer quando possível; depende de operação de exclusão/estorno nos domínios (não assumido nesta onda).
+- **#7 Hoje real (fechadas para o plano técnico):**
+  - Evidência mínima da descoberta = **≥ 4 dias com registro em cada uma das duas semanas comparadas e diferença ≠ 0**.
+  - Próxima tarefa = **tarefa aberta mais antiga** (ordem de criação).
+  - Remoção de compromisso = **imediata com `Desfazer`**.
+  - Contrato de indicadores: **`0` observado vs `null`/ausente distinguíveis**.
+  - Tempo reservado soma **somente compromissos com início e fim**, com aviso dos compromissos sem duração.
+- **#8 Captura e #9 Estudos (assunções do plano técnico, exceto o ponto de modelagem de Estudos):** podem ser fechadas pelo líder no plano técnico — atalho `C` e `Ctrl/Cmd+Enter`; rascunho/pendências com idempotência e retenção definidas no plano de #8; `Desfazer` após confirmar captura não é assumido nesta onda se os domínios não tiverem exclusão/estorno; próxima revisão manual na criação/fim de sessão com dica de +7 dias; perguntas opcionais no fim da sessão e conclusão só por escolha explícita; remoção de item sem sessões imediata com `Desfazer` e com sessões por confirmação inline.
+- **Único ponto escalado ao Maestro/Jonata antes do #9 (não bloqueia #7):** modelagem de Estudos — **item próprio do módulo `study` versus tarefa compartilhada de Tasks**. A issue #9 descreve item próprio; o DS 2.0 cap. 08/09 menciona tarefas compartilhadas filtradas por Estudos. Afeta tabelas/API (`/api/v1/estudos` vs tarefas compartilhadas), o item “Estudo” criado pela Captura (#8) e, principalmente, quem é dono da regra de foco/intervalos (`tasks` deve seguir dono do tempo, sem duplicação); provável ADR.
+
+### Pontos em aberto — status após as decisões do líder
+
+1. **Critério de evidência mínima:** **decidido** — ≥ 4 dias com registro em cada uma das duas semanas comparadas e diferença ≠ 0; registrar na regra de descoberta/backend.
+2. **Regra de “próxima tarefa”:** **decidido** — tarefa aberta mais antiga; documentar no plano técnico de #7.
+3. **Modelagem de Estudos (`study` próprio vs tarefa compartilhada):** **em aberto** — escalado ao Maestro antes do #9; não bloqueia #7.
+4. **Próxima revisão:** **assunção do plano técnico de #9** — data manual na criação/fim de sessão com dica de +7 dias; sem algoritmo adaptativo nem presunção de domínio.
+5. **Persistência de rascunho de captura:** **assunção do plano técnico de #8** — backend vs cliente e retenção definidas com idempotência explícita; não bloqueia #7.
+6. **Remoção de compromisso:** **decidido** — imediata com `Desfazer` (ação reversível de baixo risco).
+7. **Tempo reservado com compromisso sem fim:** **decidido** — excluir do total com aviso; contrato distingue `null`/ausente de `0`.
+8. **Contrato de `0` × `Sem registro`:** **decidido** — a API deve devolver valores distinguíveis (`0` observado, `null`/ausente para dado inexistente); a UI já demonstra os dois estados no protótipo.
+9. **“Desfazer” após confirmar captura:** **assunção do plano técnico de #8** — não assumir nesta onda se os domínios não tiverem exclusão/estorno; registrar a decisão no plano.
 
 ## 10. Critérios de aceite visuais/UX verificáveis
 
@@ -368,7 +379,7 @@ Critério de verificação: em ambas as larguras, `document.documentElement.scro
 
 - Arquivo principal: [`docs/prototipos/rotina-diaria/index.html`](../prototipos/rotina-diaria/index.html) — abrir diretamente no navegador (ou servir `docs/` com um servidor estático).
 - Arquivos: `index.html`, `estilos.css`, `app.js`, `README.md`; tokens importados de `docs/design-system/tokens.css` e fontes/marca de `docs/design-system/`.
-- Dados 100% fictícios, sem chamadas de rede, sem dependências da aplicação. A barra `Protótipo` permite alternar cenários (`Com dados`, `Sem histórico suficiente`, `Vazio / zero`, `Carregando`, `Erro`) em Hoje e Estudos; no cenário `Erro` a interpretação da captura falha para demonstrar recuperação.
+- Dados 100% fictícios, sem chamadas de rede, sem dependências da aplicação. A barra `Protótipo` permite alternar cenários (`Com dados`, `Sem histórico suficiente`, `Indicadores indisponíveis`, `Vazio / zero`, `Carregando`, `Erro`) em Hoje e Estudos; `Indicadores indisponíveis` demonstra foco e tempo reservado `null`/`Sem registro` ao lado de tarefas concluídas observadas; no cenário `Erro` a interpretação da captura falha para demonstrar recuperação.
 - Fluxos demonstráveis:
   1. **Hoje:** abrir registros da descoberta; adicionar/remover compromisso (validação e desfazer); próxima tarefa; cenários sem histórico e dia zerado.
   2. **Captura:** botão/atalho `C`; interpretar exemplo com estudo + tarefa + duplicata; editar item; manter como novo/descartar pendente; confirmar prontos; revisar pendência no rascunho; descartar com confirmação; erro de interpretação.
@@ -377,7 +388,8 @@ Critério de verificação: em ambas as larguras, `document.documentElement.scro
 
 ## 12. Próximos passos para implementação (Orbe · Obra)
 
-1. Validar este plano e os pontos em aberto com o Maestro/Jonata antes de fechar contratos de API.
-2. Implementar primeiro **#7 Hoje real** (rota `/`, estados e acessibilidade), mantendo o shell e o chip de foco atuais.
-3. Em seguida **#8 Captura** (porta `InterpretadorDeCaptura`, rascunho e idempotência) e **#9 Estudos** (módulo `study`, integração com foco global), reutilizando os mesmos componentes/estados definidos aqui.
-4. Cobrir os critérios da §10 com Vitest/Playwright + axe (390×844 e 1440×900) e revisão visual independente da Orbe · Prova.
+1. **#7 Hoje real pode iniciar** com as assunções registradas pelo líder (§9): evidência ≥ 4 dias em cada uma das duas semanas comparadas e diferença ≠ 0; próxima tarefa = aberta mais antiga; remoção de compromisso imediata com `Desfazer`; contrato `0` observado × `null`/`Sem registro` distinguível; tempo reservado soma só compromissos com início e fim, com aviso dos sem duração. Não depende de escalação.
+2. **#8 Captura e #9 Estudos (exceto o ponto de modelagem de Estudos)** seguem como assunções do plano técnico pelo líder: porta `InterpretadorDeCaptura`, rascunho/idempotência e retenção no plano de #8; `Desfazer` pós-confirmar condicionado à existência de exclusão/estorno; próxima revisão manual (+ dica +7 dias) e perguntas opcionais no plano de #9.
+3. **Antes do plano técnico de #9:** escalar ao Maestro/Jonata apenas a modelagem de Estudos — item próprio do módulo `study` vs tarefa compartilhada de Tasks (API/schema e dono da regra de foco; provável ADR), sem bloquear #7 nem o plano de #8.
+4. Implementar **#7 Hoje real** (rota `/`, estados e acessibilidade) mantendo o shell e o chip de foco atuais; em seguida **#8 Captura** e **#9 Estudos** depois da decisão de modelagem, reutilizando os mesmos componentes/estados definidos aqui.
+5. Cobrir os critérios da §10 com Vitest/Playwright + axe (390×844 e 1440×900) e revisão visual independente da Orbe · Prova.
