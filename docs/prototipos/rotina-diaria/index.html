@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Orbe · Protótipo — Rotina diária</title>
+    <link rel="stylesheet" href="../../design-system/tokens.css" />
+    <link rel="stylesheet" href="estilos.css" />
+  </head>
+  <body>
+    <div class="proto-bar" role="region" aria-label="Controles de demonstração do protótipo">
+      <span class="proto-bar__selo">Protótipo navegável · dados fictícios</span>
+      <span class="proto-bar__dica">Sem backend · estado em memória</span>
+      <div class="proto-bar__controle">
+        <label for="cenario-select">Cenário</label>
+        <select id="cenario-select" aria-describedby="cenario-dica">
+          <option value="com-dados">Com dados</option>
+          <option value="sem-historico">Sem histórico suficiente</option>
+          <option value="indicadores-indisponiveis">Indicadores indisponíveis</option>
+          <option value="zerado">Vazio / zero</option>
+          <option value="carregando">Carregando</option>
+          <option value="erro">Erro</option>
+        </select>
+        <span id="cenario-dica" class="proto-bar__dica">Atalho de captura: C</span>
+      </div>
+    </div>
+
+    <div class="shell" id="app" data-orbe="global" data-density="operational">
+      <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+      <aside class="shell__aside" id="aside" aria-label="Navegação, captura e foco"></aside>
+      <main id="conteudo" class="shell__main" tabindex="-1">
+        <div id="view-root"></div>
+      </main>
+    </div>
+
+    <dialog id="dialogo-captura" class="orbe-dialog" aria-modal="true" aria-labelledby="captura-titulo"></dialog>
+    <dialog id="dialogo-sessao" class="orbe-dialog" aria-modal="true" aria-labelledby="sessao-titulo"></dialog>
+    <dialog id="dialogo-foco" class="orbe-dialog" aria-modal="true" aria-labelledby="foco-titulo"></dialog>
+
+    <div id="anuncio" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
