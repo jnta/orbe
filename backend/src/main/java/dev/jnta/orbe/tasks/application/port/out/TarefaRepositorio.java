@@ -1,6 +1,7 @@
 package dev.jnta.orbe.tasks.application.port.out;
 
 import dev.jnta.orbe.tasks.domain.Tarefa;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -13,5 +14,9 @@ public interface TarefaRepositorio {
 
   Optional<Tarefa> buscarPorId(UUID id);
 
+  Optional<Tarefa> buscarAbertaMaisAntiga();
+
   List<Tarefa> listar();
+
+  int contarConcluidasEntre(Instant inicioInclusivo, Instant fimExclusivo);
 }

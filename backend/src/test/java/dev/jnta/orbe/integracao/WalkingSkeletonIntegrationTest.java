@@ -2,6 +2,7 @@ package dev.jnta.orbe.integracao;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -21,6 +22,8 @@ import dev.jnta.orbe.tasks.domain.Tarefa;
 import jakarta.servlet.http.Cookie;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -53,6 +56,7 @@ class WalkingSkeletonIntegrationTest {
   private static final Instant INICIO = Instant.parse("2026-12-29T12:00:00Z");
   private static final String USUARIO = "teste-integracao";
   private static final String SENHA = UUID.randomUUID().toString();
+  private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
 
   @Container
   static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine");
@@ -87,7 +91,8 @@ class WalkingSkeletonIntegrationTest {
   @BeforeEach
   void limparEstado() {
     jdbc.execute(
-        "TRUNCATE TABLE intervalos_sessao, sessoes_foco, tarefas RESTART IDENTITY CASCADE");
+        "TRUNCATE TABLE intervalos_sessao, sessoes_foco, tarefas, today_compromissos"
+            + " RESTART IDENTITY CASCADE");
     relogio.definir(INICIO);
   }
 
@@ -95,9 +100,9 @@ class WalkingSkeletonIntegrationTest {
   void flywayAplicaMigracoesDeTasksEIdentity() {
     Integer migracoes =
         jdbc.queryForObject(
-            "SELECT count(*) FROM flyway_schema_history WHERE success = true AND version IN ('202612290001', '202612290002')",
+            "SELECT count(*) FROM flyway_schema_history WHERE success = true AND version IN ('202612290001', '202612290002', '202612300001')",
             Integer.class);
-    assertThat(migracoes).isEqualTo(2);
+    assertThat(migracoes).isEqualTo(3);
   }
 
   @Test
@@ -111,6 +116,10 @@ class WalkingSkeletonIntegrationTest {
         .andExpect(jsonPath("$.detail").value("Autenticação necessária."));
     mockMvc
         .perform(get("/api/v1/foco/ativa"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    mockMvc
+        .perform(get("/api/v1/hoje"))
         .andExpect(status().isUnauthorized())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
   }
@@ -306,6 +315,207 @@ class WalkingSkeletonIntegrationTest {
   }
 
   @Test
+  void hojeVazioRetornaZeroObservadoESemRegistro() throws Exception {
+    SessaoAutenticada sessao = autenticar();
+
+    mockMvc
+        .perform(get("/api/v1/hoje").session(sessao.sessao()))
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+        .andExpect(jsonPath("$.dia").value("2026-12-29"))
+        .andExpect(jsonPath("$.compromissos").isEmpty())
+        .andExpect(jsonPath("$.proximoCompromisso").value(org.hamcrest.Matchers.nullValue()))
+        .andExpect(jsonPath("$.proximaTarefa").value(org.hamcrest.Matchers.nullValue()))
+        .andExpect(jsonPath("$.descoberta").value(org.hamcrest.Matchers.nullValue()))
+        .andExpect(jsonPath("$.indicadores.focoTrabalhadoMs").value(0))
+        .andExpect(jsonPath("$.indicadores.tempoReservadoMs").value(0))
+        .andExpect(jsonPath("$.indicadores.compromissosSemDuracao").value(0))
+        .andExpect(jsonPath("$.indicadores.tarefasConcluidasHoje").value(0));
+  }
+
+  @Test
+  void compromissosCrudValidacaoEProximoNoAdapterHttp() throws Exception {
+    SessaoAutenticada sessao = autenticar();
+
+    MvcResult criado =
+        mockMvc
+            .perform(
+                post("/api/v1/hoje/compromissos")
+                    .session(sessao.sessao())
+                    .cookie(sessao.csrf())
+                    .header("X-XSRF-TOKEN", sessao.csrf().getValue())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"titulo\":\"Consulta de rotina\",\"inicio\":\"14:00\",\"fim\":\"15:30\"}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.titulo").value("Consulta de rotina"))
+            .andExpect(jsonPath("$.dia").value("2026-12-29"))
+            .andExpect(jsonPath("$.inicio").value("14:00"))
+            .andExpect(jsonPath("$.fim").value("15:30"))
+            .andReturn();
+    UUID idConsulta =
+        UUID.fromString(
+            com.jayway.jsonpath.JsonPath.read(criado.getResponse().getContentAsString(), "$.id"));
+
+    mockMvc
+        .perform(
+            post("/api/v1/hoje/compromissos")
+                .session(sessao.sessao())
+                .cookie(sessao.csrf())
+                .header("X-XSRF-TOKEN", sessao.csrf().getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"titulo\":\"Em andamento\",\"inicio\":\"08:30\",\"fim\":\"10:00\"}"))
+        .andExpect(status().isCreated());
+    mockMvc
+        .perform(
+            post("/api/v1/hoje/compromissos")
+                .session(sessao.sessao())
+                .cookie(sessao.csrf())
+                .header("X-XSRF-TOKEN", sessao.csrf().getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"titulo\":\"Sem fim\",\"inicio\":\"16:00\"}"))
+        .andExpect(status().isCreated());
+    mockMvc
+        .perform(
+            post("/api/v1/hoje/compromissos")
+                .session(sessao.sessao())
+                .cookie(sessao.csrf())
+                .header("X-XSRF-TOKEN", sessao.csrf().getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"titulo\":\"Passado sem fim\",\"inicio\":\"08:00\"}"))
+        .andExpect(status().isCreated());
+
+    mockMvc
+        .perform(
+            post("/api/v1/hoje/compromissos")
+                .session(sessao.sessao())
+                .cookie(sessao.csrf())
+                .header("X-XSRF-TOKEN", sessao.csrf().getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"titulo\":\"\",\"inicio\":\"25:00\",\"fim\":\"12:00\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    mockMvc
+        .perform(
+            post("/api/v1/hoje/compromissos")
+                .session(sessao.sessao())
+                .cookie(sessao.csrf())
+                .header("X-XSRF-TOKEN", sessao.csrf().getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"titulo\":\"Fim inválido\",\"inicio\":\"14:00\",\"fim\":\"13:00\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.detail").value("O fim deve ser posterior ao início."));
+
+    mockMvc
+        .perform(
+            post("/api/v1/hoje/compromissos")
+                .cookie(sessao.csrf())
+                .header("X-XSRF-TOKEN", sessao.csrf().getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"titulo\":\"Sem sessão\",\"inicio\":\"14:00\"}"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+    mockMvc
+        .perform(
+            delete("/api/v1/hoje/compromissos/" + idConsulta)
+                .session(sessao.sessao())
+                .cookie(sessao.csrf())
+                .header("X-XSRF-TOKEN", sessao.csrf().getValue()))
+        .andExpect(status().isNoContent());
+    mockMvc
+        .perform(
+            delete("/api/v1/hoje/compromissos/" + idConsulta)
+                .session(sessao.sessao())
+                .cookie(sessao.csrf())
+                .header("X-XSRF-TOKEN", sessao.csrf().getValue()))
+        .andExpect(status().isNotFound())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    mockMvc
+        .perform(
+            delete("/api/v1/hoje/compromissos/nao-e-uuid")
+                .session(sessao.sessao())
+                .cookie(sessao.csrf())
+                .header("X-XSRF-TOKEN", sessao.csrf().getValue()))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    mockMvc
+        .perform(delete("/api/v1/hoje/compromissos/" + idConsulta).session(sessao.sessao()))
+        .andExpect(status().isForbidden());
+
+    mockMvc
+        .perform(get("/api/v1/hoje").session(sessao.sessao()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.compromissos.length()").value(3))
+        .andExpect(jsonPath("$.proximoCompromisso.compromisso.titulo").value("Em andamento"))
+        .andExpect(jsonPath("$.proximoCompromisso.emAndamento").value(true))
+        .andExpect(jsonPath("$.indicadores.tempoReservadoMs").value(90 * 60_000))
+        .andExpect(jsonPath("$.indicadores.compromissosSemDuracao").value(2));
+  }
+
+  @Test
+  void hojeAgregaTarefasIndicadoresEDescobertaComEvidencia() throws Exception {
+    relogio.definir(Instant.parse("2026-12-01T12:00:00Z"));
+    Tarefa estudar = servicoTarefas.criar("Estudar arquitetura");
+    relogio.avancar(Duration.ofSeconds(1));
+    servicoTarefas.criar("Outra tarefa aberta");
+    relogio.avancar(Duration.ofSeconds(1));
+    Tarefa concluirHoje = servicoTarefas.criar("Enviar relatório");
+
+    for (int i = 0; i < 4; i++) {
+      focarEm(
+          ZonedDateTime.of(2026, 12, 22 + i, 10, 0, 0, 0, FUSO).toInstant(),
+          Duration.ofHours(1),
+          estudar.id());
+    }
+    for (int i = 0; i < 4; i++) {
+      focarEm(
+          ZonedDateTime.of(2026, 12, 15 + i, 10, 0, 0, 0, FUSO).toInstant(),
+          Duration.ofMinutes(30),
+          estudar.id());
+    }
+    focarEm(
+        ZonedDateTime.of(2026, 12, 29, 10, 0, 0, 0, FUSO).toInstant(),
+        Duration.ofMinutes(20),
+        estudar.id());
+    relogio.definir(Instant.parse("2026-12-29T13:20:00Z"));
+    servicoTarefas.concluir(concluirHoje.id());
+    relogio.definir(Instant.parse("2026-12-29T13:40:00Z"));
+
+    SessaoAutenticada sessao = autenticar();
+    mockMvc
+        .perform(
+            post("/api/v1/hoje/compromissos")
+                .session(sessao.sessao())
+                .cookie(sessao.csrf())
+                .header("X-XSRF-TOKEN", sessao.csrf().getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"titulo\":\"Consulta\",\"inicio\":\"14:00\",\"fim\":\"15:30\"}"))
+        .andExpect(status().isCreated());
+
+    mockMvc
+        .perform(get("/api/v1/hoje").session(sessao.sessao()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.dia").value("2026-12-29"))
+        .andExpect(jsonPath("$.proximaTarefa.titulo").value("Estudar arquitetura"))
+        .andExpect(jsonPath("$.proximoCompromisso.compromisso.titulo").value("Consulta"))
+        .andExpect(jsonPath("$.proximoCompromisso.emAndamento").value(false))
+        .andExpect(jsonPath("$.indicadores.focoTrabalhadoMs").value(20 * 60_000))
+        .andExpect(jsonPath("$.indicadores.tempoReservadoMs").value(90 * 60_000))
+        .andExpect(jsonPath("$.indicadores.tarefasConcluidasHoje").value(1))
+        .andExpect(jsonPath("$.descoberta.periodoInicio").value("2026-12-22"))
+        .andExpect(jsonPath("$.descoberta.periodoFim").value("2026-12-28"))
+        .andExpect(jsonPath("$.descoberta.comparacaoInicio").value("2026-12-15"))
+        .andExpect(jsonPath("$.descoberta.comparacaoFim").value("2026-12-21"))
+        .andExpect(jsonPath("$.descoberta.totalPeriodoMs").value(4 * 60 * 60_000))
+        .andExpect(jsonPath("$.descoberta.totalComparacaoMs").value(2 * 60 * 60_000))
+        .andExpect(jsonPath("$.descoberta.diasComRegistroPeriodo").value(4))
+        .andExpect(jsonPath("$.descoberta.diasComRegistroComparacao").value(4))
+        .andExpect(jsonPath("$.descoberta.registros.length()").value(8));
+  }
+
+  @Test
   void openApiPublicadoContemRotasDeTasksEFoco() throws Exception {
     mockMvc
         .perform(get("/v3/api-docs"))
@@ -313,6 +523,41 @@ class WalkingSkeletonIntegrationTest {
         .andExpect(jsonPath("$.paths['/api/v1/tarefas']").exists())
         .andExpect(jsonPath("$.paths['/api/v1/foco/ativa']").exists())
         .andExpect(jsonPath("$.paths['/api/v1/foco/historico']").exists())
+        .andExpect(jsonPath("$.paths['/api/v1/hoje']").exists())
+        .andExpect(jsonPath("$.paths['/api/v1/hoje/compromissos']").exists())
+        .andExpect(jsonPath("$.paths['/api/v1/hoje/compromissos/{id}'].delete").exists())
+        .andExpect(
+            jsonPath(
+                    "$.paths['/api/v1/hoje/compromissos'].post.responses['400'].content['application/problem+json'].schema.$ref")
+                .value("#/components/schemas/ProblemDetails"))
+        .andExpect(
+            jsonPath(
+                    "$.components.schemas.HojeResposta.properties.proximoCompromisso.oneOf[0].$ref")
+                .value("#/components/schemas/ProximoCompromissoResposta"))
+        .andExpect(
+            jsonPath("$.components.schemas.HojeResposta.properties.proximaTarefa.oneOf[0].$ref")
+                .value("#/components/schemas/ProximaTarefaResposta"))
+        .andExpect(
+            jsonPath("$.components.schemas.HojeResposta.properties.descoberta.oneOf[0].$ref")
+                .value("#/components/schemas/DescobertaResposta"))
+        .andExpect(
+            jsonPath("$.components.schemas.HojeResposta.required")
+                .value(
+                    org.hamcrest.Matchers.hasItems(
+                        "dia",
+                        "geradoEm",
+                        "compromissos",
+                        "proximoCompromisso",
+                        "proximaTarefa",
+                        "indicadores",
+                        "descoberta")))
+        .andExpect(
+            jsonPath(
+                "$.components.schemas.IndicadoresResposta.properties.focoTrabalhadoMs.type",
+                org.hamcrest.Matchers.containsInAnyOrder("integer", "null")))
+        .andExpect(
+            jsonPath("$.components.schemas.CriarCompromissoRequisicao.required")
+                .value(org.hamcrest.Matchers.hasItems("titulo", "inicio")))
         .andExpect(
             jsonPath(
                     "$.paths['/api/v1/tarefas'].post.responses['400'].content['application/problem+json'].schema.$ref")
@@ -348,4 +593,33 @@ class WalkingSkeletonIntegrationTest {
                 "$.components.schemas.IntervaloResposta.properties.fimEm.type",
                 org.hamcrest.Matchers.containsInAnyOrder("string", "null")));
   }
+
+  private SessaoAutenticada autenticar() throws Exception {
+    MvcResult sessaoAnonima =
+        mockMvc.perform(get("/api/v1/auth/session")).andExpect(status().isOk()).andReturn();
+    Cookie csrf = Objects.requireNonNull(sessaoAnonima.getResponse().getCookie("XSRF-TOKEN"));
+    String credenciais = "{\"username\":\"" + USUARIO + "\",\"password\":\"" + SENHA + "\"}";
+    MvcResult login =
+        mockMvc
+            .perform(
+                post("/api/v1/auth/login")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .cookie(csrf)
+                    .header("X-XSRF-TOKEN", csrf.getValue())
+                    .content(credenciais))
+            .andExpect(status().isOk())
+            .andReturn();
+    MockHttpSession sessao =
+        Objects.requireNonNull((MockHttpSession) login.getRequest().getSession(false));
+    return new SessaoAutenticada(sessao, csrf);
+  }
+
+  private void focarEm(Instant inicio, Duration duracao, UUID tarefaId) {
+    relogio.definir(inicio);
+    var sessao = servicoFoco.iniciar(tarefaId);
+    relogio.avancar(duracao);
+    servicoFoco.encerrar(sessao.sessao().id());
+  }
+
+  private record SessaoAutenticada(MockHttpSession sessao, Cookie csrf) {}
 }

@@ -6,7 +6,7 @@ Projeto pessoal de `jnta`, em português brasileiro, para uso individual em desk
 
 ## Estado atual
 
-**Walking skeleton Tasks/Focus implementado e validado por Jonata em 29/12/2026 (v0.1).** O recorte entrega o caminho completo UI → API → PostgreSQL → UI: login local por sessão em cookie (com botão acessível de mostrar/ocultar senha), criar/ver/concluir tarefa, iniciar/pausar/retomar/encerrar foco, histórico de sessões com duração trabalhada, troca de rota sem perder o relógio e restauração da sessão ativa no reload.
+**Walking skeleton Tasks/Focus implementado e validado por Jonata em 29/12/2026 (v0.1) + Hoje real (#7).** O recorte entrega o caminho completo UI → API → PostgreSQL → UI: login local por sessão em cookie (com botão acessível de mostrar/ocultar senha), criar/ver/concluir tarefa, iniciar/pausar/retomar/encerrar foco, histórico de sessões com duração trabalhada, troca de rota sem perder o relógio e restauração da sessão ativa no reload. Hoje (`/`) traz data local, próximo compromisso em destaque sem evidência, foco em andamento, próxima tarefa, indicadores separados (foco realizado, tempo reservado na agenda e tarefas concluídas), agenda do dia com criar/remover e `Desfazer`, e descoberta contextual (`Orbe · Sinal`) apenas com evidência mínima (≥4 dias em cada uma das duas janelas de 7 dias comparadas), com registros de origem e sem causalidade.
 
 O scaffold Flutter antigo (Orbe v1 / Orbit) foi removido. Os documentos antigos seguem em [docs/legacy-orbit/](docs/legacy-orbit/README.md) apenas como histórico.
 
@@ -68,7 +68,7 @@ Não existe registro público nem usuário/senha padrão no repositório. O úni
    cd frontend && npm install && npm run dev
    ```
 
-Abra `http://localhost:5173`, entre com o usuário/senha definidos no passo 1 e use Hoje e Tasks. Variáveis opcionais: `ORBE_DB_URL` (padrão `jdbc:postgresql://localhost:5432/orbe`), `ORBE_PORT` (padrão `8080`).
+Abra `http://localhost:5173`, entre com o usuário/senha definidos no passo 1 e use Hoje e Tasks. Variáveis opcionais: `ORBE_DB_URL` (padrão `jdbc:postgresql://localhost:5432/orbe`), `ORBE_PORT` (padrão `8080`) e `ORBE_TIMEZONE` (fuso do dia local, padrão `America/Sao_Paulo`).
 
 ### Segurança e sessão
 
@@ -95,8 +95,11 @@ Rotas versionadas em `/api/v1`:
 | POST | `/api/v1/foco/{id}/retomar` | Retoma |
 | POST | `/api/v1/foco/{id}/encerrar` | Encerra (idempotente; não conclui a tarefa) |
 | GET | `/api/v1/foco/historico` | Sessões encerradas com duração trabalhada |
+| GET | `/api/v1/hoje` | Leitura do dia: agenda, próximo compromisso, próxima tarefa, indicadores (`0` observado × `null`) e descoberta contextual |
+| POST | `/api/v1/hoje/compromissos` | Cria compromisso no dia local (`{titulo, inicio, fim?}`, horários `HH:mm`) |
+| DELETE | `/api/v1/hoje/compromissos/{id}` | Remove compromisso (204; a UI oferece `Desfazer` recriando) |
 
-O contrato OpenAPI 3.1 gerado pelo backend fica em [frontend/openapi/orbe-v1.json](frontend/openapi/orbe-v1.json) e o cliente em `frontend/src/api/generated/`. O contrato documenta as respostas de erro `ProblemDetails` (400/401/403/404/409/429 conforme a rota) e os campos obrigatórios/anuláveis (ex.: `RespostaSessao.usuario`, `SessaoAtivaResposta.sessao`, `SessaoFocoResposta.encerradaEm`, `IntervaloResposta.fimEm`). Para regenerar (sobe PostgreSQL descartável em Docker e o backend temporariamente):
+O contrato OpenAPI 3.1 gerado pelo backend fica em [frontend/openapi/orbe-v1.json](frontend/openapi/orbe-v1.json) e o cliente em `frontend/src/api/generated/`. O contrato documenta as respostas de erro `ProblemDetails` (400/401/403/404/409/429 conforme a rota) e os campos obrigatórios/anuláveis (ex.: `RespostaSessao.usuario`, `SessaoAtivaResposta.sessao`, `SessaoFocoResposta.encerradaEm`, `IntervaloResposta.fimEm`, `HojeResposta.proximoCompromisso/proximaTarefa/descoberta` e os indicadores numéricos do dia). Regras e decisões do recorte em [docs/planos/hoje-real.md](docs/planos/hoje-real.md). Para regenerar (sobe PostgreSQL descartável em Docker e o backend temporariamente):
 
 ```bash
 make openapi   # scripts/export-openapi.sh + npm run api:generate
@@ -115,9 +118,9 @@ Estratégia completa no [ADR 0002](docs/adr/0002-verificacao-gates.md). Comandos
 | Comando | O que roda |
 | --- | --- |
 | `make check` | Backend: compilação com Error Prone + NullAway, Spotless, ArchUnit, Spring Modulith `verify`, domínio JUnit 5 + AssertJ + jqwik. Frontend: `tsc --noEmit` strict, ESLint, Prettier, Knip, dependency-cruiser, Vitest. |
-| `make integration` | Testcontainers PostgreSQL real: migrações Flyway, adapters JDBC, casos de uso, duração com pausa, idempotência de iniciar/encerrar, auth/CSRF/401, 401 após logout, 429 do rate limit, OpenAPI. |
+| `make integration` | Testcontainers PostgreSQL real: migrações Flyway (identity, tasks, today), adapters JDBC, casos de uso, duração com pausa e recorte diário, idempotência de iniciar/encerrar, auth/CSRF/401, 401 após logout, 429 do rate limit, CRUD/validação/CSRF de compromissos, agregação e descoberta de Hoje, isolamento Modulith, OpenAPI. |
 | `make build` | `bootJar` + build de produção do frontend (Vite). |
-| `make e2e` | Build + Playwright + axe no fluxo crítico (login → criar tarefa → iniciar → pausar → retomar → trocar rota → reload com timer restaurado/avançando → encerrar → reload → histórico/concluir), em 1440×900 e 390×844, com backend real e PostgreSQL descartável. |
+| `make e2e` | Build + Playwright + axe default no fluxo crítico de Tasks/Focus (login → criar tarefa → iniciar → pausar → retomar → trocar rota → reload com timer restaurado/avançando → encerrar → reload → histórico/concluir) e em Hoje (sem evidência com zero observado, validação acessível, criar/remover/desfazer/persistir; com evidência abrindo/fechando registros por teclado com período e sem causalidade), em 1440×900 e 390×844, com backend real e PostgreSQL descartável. |
 | `make gate-pr` | `check` + `integration` + `e2e`. |
 | `make mutation` | PIT em `dev.jnta.orbe.tasks.domain` (gate profundo; threshold 85%). |
 
@@ -125,22 +128,18 @@ O e2e gera credenciais descartáveis por execução (`scripts/e2e.mjs`), sobe Po
 
 ### Tempos medidos (gate de PR)
 
-Medição em 29/12/2026, máquina de desenvolvimento de 16 threads (i7-1260P, 15 GiB RAM), caches Gradle/Node aquecidos, executando sob o wrapper `heavy-run` do time (escopo com limite de 10G/1400%). Inclui atualização incremental e build real; primeira execução baixa dependências e não representa o caminho quente.
+Medição em 30/12/2026, máquina de desenvolvimento de 16 threads (i7-1260P, 15 GiB RAM), executando sob o wrapper `heavy-run` do time (escopo com limite de 10G/1400%). Inclui atualização incremental e build real; primeira execução baixa dependências e não representa o caminho quente.
 
 | Etapa | Comando | Tempo real |
 | --- | --- | --- |
-| Check local | `make check` | 8,30 s |
-| Check frontend | `cd frontend && npm run check` | 6,47 s |
-| Integração Testcontainers | `cd backend && ./gradlew integrationTest --rerun-tasks` | 22,96 s |
-| Build produção | `make build` | 3,35 s |
-| E2E Playwright + axe (2 viewports) | `make e2e` | 30,49 s |
-| Gate de PR completo (aquecido) | `make gate-pr` | 47,24 s |
-| Gate de PR do zero | `make clean && make gate-pr` | 79,63 s |
-| Gate profundo (PIT) | `make mutation` | 14,74 s |
+| Check local | `make check` | 14,83 s |
+| Gate de PR do zero | `make clean && make gate-pr` | 84,85 s (e2e 6/6 em 35,2 s) |
+| Gate de PR completo (aquecido) | `make gate-pr` | 50,87 s (e2e 6/6 em 34,5 s) |
+| Gate profundo (PIT) | `make mutation` | 15,76 s |
 
-O gate local fica bem abaixo do alvo de ~90 s e o gate de PR completo abaixo do alvo de ~8–10 min. Contagens atuais: 53 testes rápidos de backend, 9 testes de integração, 10 testes Vitest no frontend (3 arquivos) e 2 execuções e2e (1440×900 e 390×844) com axe sem violações. PIT em `tasks.domain`: 116 de 127 mutantes mortos (**91,3%**, 158/158 linhas cobertas, threshold 85%); os 11 sobreviventes ficam em guardas defensivas de nulo/validação sem alterar as regras de cálculo cobertas pelas propriedades.
+O gate local fica bem abaixo do alvo de ~90 s e o gate de PR completo abaixo do alvo de ~8–10 min. Contagens atuais: 78 testes rápidos de backend (domínio/arquitetura/Modulith), 12 testes de integração, 19 testes Vitest no frontend (5 arquivos) e 6 execuções e2e (3 cenários × 1440×900 e 390×844) com axe default sem violações. PIT em `tasks.domain`: 143 mutantes, 131 mortos (**92%**), 174/174 linhas cobertas, threshold 85%.
 
-Limitações conhecidas deste recorte: sessão e limite de tentativas vivem em memória (um processo; limitador com TTL e teto de chaves); o PWA cobre shell/assets e não implementa dados offline/outbox; o e2e local exige Docker no host; não há testes contra provedores externos (nenhum foi integrado).
+Limitações conhecidas deste recorte: sessão e limite de tentativas vivem em memória (um processo; limitador com TTL e teto de chaves); indicadores de Hoje são anuláveis no contrato/UI, mas no backend atual estão sempre disponíveis e retornam `0` observado sem registros; Hoje não atualiza sozinho na virada da meia-noite; o PWA cobre shell/assets e não implementa dados offline/outbox; o e2e local exige Docker no host; não há testes contra provedores externos (nenhum foi integrado).
 
 ## Documentação
 
@@ -150,6 +149,8 @@ Limitações conhecidas deste recorte: sessão e limite de tentativas vivem em m
 | [ADR 0001 — Stack e arquitetura](docs/adr/0001-stack-arquitetura.md) | Monorepo, módulos, persistência, auth, sync offline seletivo, IA/Pluggy por portas |
 | [ADR 0002 — Verificação e gates](docs/adr/0002-verificacao-gates.md) | Ferramentas, camadas de teste, orçamento de tempo e gates |
 | [Plano do walking skeleton Tasks/Focus](docs/planos/walking-skeleton-tasks-focus.md) | Escopo, critérios de aceite, passos e evidências |
+| [Plano técnico — Hoje real (#7)](docs/planos/hoje-real.md) | Módulo `today`, API pública de `tasks`, regras de cálculo/descoberta, contrato `0` × `null`, UI e evidências |
+| [Plano UX/UI — Rotina diária](docs/planos/rotina-diaria.md) | Plano e protótipo aprovados de Hoje, Captura e Estudos |
 | [Design System 2.0](docs/design-system/README.md) | Tokens, marca, Inter + OFL e HTML de referência |
 | [Legacy Orbit](docs/legacy-orbit/README.md) | Documentos antigos supersedidos |
 

@@ -16,4 +16,6 @@ public interface SessaoFocoRepositorio {
   Optional<SessaoFoco> buscarAberta();
 
   List<SessaoFoco> listarEncerradas();
+
+  List<SessaoFoco> listarTodas();
 }

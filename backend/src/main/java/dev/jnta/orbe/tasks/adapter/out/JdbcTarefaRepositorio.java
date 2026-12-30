@@ -80,6 +80,20 @@ public class JdbcTarefaRepositorio implements TarefaRepositorio {
   }
 
   @Override
+  public Optional<Tarefa> buscarAbertaMaisAntiga() {
+    return jdbc.sql(
+            """
+            SELECT id, titulo, status, criada_em, atualizada_em, versao
+              FROM tarefas
+             WHERE status = 'aberta'
+             ORDER BY criada_em ASC, id ASC
+             LIMIT 1
+            """)
+        .query(JdbcTarefaRepositorio::mapear)
+        .optional();
+  }
+
+  @Override
   public List<Tarefa> listar() {
     return jdbc.sql(
             """
@@ -89,6 +103,24 @@ public class JdbcTarefaRepositorio implements TarefaRepositorio {
             """)
         .query(JdbcTarefaRepositorio::mapear)
         .list();
+  }
+
+  @Override
+  public int contarConcluidasEntre(Instant inicioInclusivo, Instant fimExclusivo) {
+    Integer total =
+        jdbc.sql(
+                """
+                SELECT count(*)
+                  FROM tarefas
+                 WHERE status = 'concluida'
+                   AND atualizada_em >= :inicio
+                   AND atualizada_em < :fim
+                """)
+            .param("inicio", offset(inicioInclusivo), Types.TIMESTAMP_WITH_TIMEZONE)
+            .param("fim", offset(fimExclusivo), Types.TIMESTAMP_WITH_TIMEZONE)
+            .query(Integer.class)
+            .single();
+    return total;
   }
 
   private static Tarefa mapear(ResultSet rs, int linha) throws SQLException {

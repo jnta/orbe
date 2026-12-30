@@ -103,6 +103,15 @@ public class JdbcSessaoFocoRepositorio implements SessaoFocoRepositorio {
     return cabecalhos.stream().map(this::montar).toList();
   }
 
+  @Override
+  public List<SessaoFoco> listarTodas() {
+    List<CabecalhoSessao> cabecalhos =
+        jdbc.sql("SELECT " + COLUNAS_SESSAO + " FROM sessoes_foco ORDER BY iniciada_em ASC, id ASC")
+            .query(JdbcSessaoFocoRepositorio::mapearCabecalho)
+            .list();
+    return cabecalhos.stream().map(this::montar).toList();
+  }
+
   private Optional<SessaoFoco> buscarCabecalho(
       String clausulaWhere, @Nullable String nomeParametro, @Nullable Object valorParametro) {
     String sql = "SELECT " + COLUNAS_SESSAO + " FROM sessoes_foco " + clausulaWhere;

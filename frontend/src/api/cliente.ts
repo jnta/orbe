@@ -1,13 +1,35 @@
-import { AutenticaoApi, Configuration, FocoApi, ResponseError, TarefasApi } from './generated';
+import {
+  AutenticaoApi,
+  Configuration,
+  FocoApi,
+  HojeApi,
+  ResponseError,
+  TarefasApi,
+} from './generated';
 import type {
+  CompromissoResposta,
+  DescobertaResposta,
+  HojeResposta,
+  IndicadoresResposta,
   IntervaloResposta,
   ProblemDetails,
+  ProximaTarefaResposta,
+  ProximoCompromissoResposta,
+  RegistroDescobertaResposta,
   SessaoFocoResposta,
   SessaoHistoricoResposta,
   TarefaResposta,
 } from './generated';
 import type {
+  Compromisso,
+  CriarCompromissoEntrada,
+  Descoberta,
+  HojeLeitura,
+  IndicadoresHoje,
   Intervalo,
+  ProximaTarefa,
+  ProximoCompromisso,
+  RegistroDescoberta,
   SessaoAtiva,
   SessaoFoco,
   SessaoHistorico,
@@ -69,6 +91,7 @@ const configuracao = new Configuration({
 const apiAutenticacao = new AutenticaoApi(configuracao);
 const apiTarefas = new TarefasApi(configuracao);
 const apiFoco = new FocoApi(configuracao);
+const apiHoje = new HojeApi(configuracao);
 
 async function comoErroDaApi(erro: unknown): Promise<ErroDaApi> {
   if (erro instanceof ErroDaApi) return erro;
@@ -124,6 +147,17 @@ function exigirData(valor: Date | null | undefined, campo: string): string {
 
 function dataOuNulo(valor: Date | null | undefined, campo: string): string | null {
   return valor === null || valor === undefined ? null : exigirData(valor, campo);
+}
+
+/** Datas locais (format: date) chegam como Date no meia-noite local; devolve YYYY-MM-DD. */
+function exigirDataLocalIso(valor: Date | null | undefined, campo: string): string {
+  if (!(valor instanceof Date) || Number.isNaN(valor.getTime())) {
+    throw new Error(`Resposta da API sem data local válida em ${campo}.`);
+  }
+  const ano = String(valor.getFullYear()).padStart(4, '0');
+  const mes = String(valor.getMonth() + 1).padStart(2, '0');
+  const dia = String(valor.getDate()).padStart(2, '0');
+  return `${ano}-${mes}-${dia}`;
 }
 
 function statusTarefaDe(valor: string | null | undefined): StatusTarefa {
@@ -268,4 +302,110 @@ export function encerrarFoco(id: string): Promise<SessaoFoco> {
 
 export function listarHistorico(): Promise<SessaoHistorico[]> {
   return executar(async () => (await apiFoco.historico()).map(mapearHistorico));
+}
+
+function mapearCompromisso(resposta: CompromissoResposta): Compromisso {
+  return {
+    id: exigirTexto(resposta.id, 'compromisso.id'),
+    titulo: exigirTexto(resposta.titulo, 'compromisso.titulo'),
+    dia: exigirDataLocalIso(resposta.dia, 'compromisso.dia'),
+    inicio: exigirTexto(resposta.inicio, 'compromisso.inicio'),
+    fim: resposta.fim ?? null,
+    criadoEm: exigirData(resposta.criadoEm, 'compromisso.criadoEm'),
+  };
+}
+
+function mapearProximaTarefa(resposta: ProximaTarefaResposta | null): ProximaTarefa | null {
+  if (resposta === null) return null;
+  return {
+    id: exigirTexto(resposta.id, 'proximaTarefa.id'),
+    titulo: exigirTexto(resposta.titulo, 'proximaTarefa.titulo'),
+  };
+}
+
+function mapearProximoCompromisso(
+  resposta: ProximoCompromissoResposta | null,
+): ProximoCompromisso | null {
+  if (resposta === null) return null;
+  return {
+    compromisso: mapearCompromisso(resposta.compromisso),
+    emAndamento: resposta.emAndamento === true,
+  };
+}
+
+function mapearIndicadores(resposta: IndicadoresResposta): IndicadoresHoje {
+  return {
+    focoTrabalhadoMs: resposta.focoTrabalhadoMs ?? null,
+    tempoReservadoMs: resposta.tempoReservadoMs ?? null,
+    compromissosSemDuracao: resposta.compromissosSemDuracao,
+    tarefasConcluidasHoje: resposta.tarefasConcluidasHoje ?? null,
+  };
+}
+
+function mapearRegistroDescoberta(resposta: RegistroDescobertaResposta): RegistroDescoberta {
+  const semana = resposta.semana;
+  if (semana !== 'atual' && semana !== 'anterior') {
+    throw new Error('Resposta da API com semana de descoberta inválida.');
+  }
+  return {
+    dia: exigirDataLocalIso(resposta.dia, 'descoberta.registro.dia'),
+    semana,
+    duracaoMs: exigirNumero(resposta.duracaoMs, 'descoberta.registro.duracaoMs'),
+  };
+}
+
+function mapearDescoberta(resposta: DescobertaResposta | null): Descoberta | null {
+  if (resposta === null) return null;
+  return {
+    periodoInicio: exigirDataLocalIso(resposta.periodoInicio, 'descoberta.periodoInicio'),
+    periodoFim: exigirDataLocalIso(resposta.periodoFim, 'descoberta.periodoFim'),
+    comparacaoInicio: exigirDataLocalIso(resposta.comparacaoInicio, 'descoberta.comparacaoInicio'),
+    comparacaoFim: exigirDataLocalIso(resposta.comparacaoFim, 'descoberta.comparacaoFim'),
+    totalPeriodoMs: exigirNumero(resposta.totalPeriodoMs, 'descoberta.totalPeriodoMs'),
+    totalComparacaoMs: exigirNumero(resposta.totalComparacaoMs, 'descoberta.totalComparacaoMs'),
+    diasComRegistroPeriodo: exigirNumero(
+      resposta.diasComRegistroPeriodo,
+      'descoberta.diasComRegistroPeriodo',
+    ),
+    diasComRegistroComparacao: exigirNumero(
+      resposta.diasComRegistroComparacao,
+      'descoberta.diasComRegistroComparacao',
+    ),
+    registros: resposta.registros.map(mapearRegistroDescoberta),
+  };
+}
+
+function mapearHoje(resposta: HojeResposta): HojeLeitura {
+  return {
+    dia: exigirDataLocalIso(resposta.dia, 'hoje.dia'),
+    geradoEm: exigirData(resposta.geradoEm, 'hoje.geradoEm'),
+    compromissos: resposta.compromissos.map(mapearCompromisso),
+    proximoCompromisso: mapearProximoCompromisso(resposta.proximoCompromisso),
+    proximaTarefa: mapearProximaTarefa(resposta.proximaTarefa),
+    indicadores: mapearIndicadores(resposta.indicadores),
+    descoberta: mapearDescoberta(resposta.descoberta),
+  };
+}
+
+export function obterHoje(): Promise<HojeLeitura> {
+  return executar(async () => mapearHoje(await apiHoje.lerHoje()));
+}
+
+export function criarCompromisso(entrada: CriarCompromissoEntrada): Promise<Compromisso> {
+  return executar(async () => {
+    const resposta = await apiHoje.criarCompromisso({
+      criarCompromissoRequisicao: {
+        titulo: entrada.titulo,
+        inicio: entrada.inicio,
+        fim: entrada.fim,
+      },
+    });
+    return mapearCompromisso(resposta);
+  });
+}
+
+export async function removerCompromisso(id: string): Promise<void> {
+  await executar(async () => {
+    await apiHoje.removerCompromisso({ id });
+  });
 }

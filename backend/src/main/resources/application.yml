@@ -23,6 +23,8 @@ server:
         same-site: lax
 
 orbe:
+  tempo:
+    fuso: ${ORBE_TIMEZONE:America/Sao_Paulo}
   identity:
     seed:
       # Provisionamento local: defina ORBE_SEED_USERNAME e ORBE_SEED_PASSWORD no ambiente.

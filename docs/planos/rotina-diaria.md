@@ -1,6 +1,6 @@
 # Plano UX/UI — Rotina diária (Hoje real, Captura textual e Estudos)
 
-- **Status:** proposta de design para revisão (Orbe · Vitrine); sem alteração de código de aplicação, API ou schema
+- **Status:** plano/protótipo aprovados e mergeados (`35dc887`); implementação do recorte #7 (Hoje real) em [hoje-real.md](hoje-real.md) (Orbe · Obra)
 - **Data:** 29/12/2026
 - **Base:** `origin/main` em `b271a1c` (branch `docs/rotina-diaria-ux`)
 - **Issues cobertas:** [#7 Hoje real](https://github.com/jnta/orbe/issues/7), [#8 Captura textual global](https://github.com/jnta/orbe/issues/8), [#9 Estudos/mesa de estudos](https://github.com/jnta/orbe/issues/9)

@@ -213,3 +213,76 @@ export function IconeOlhoFechado({ className }: IconeProps) {
     </Icone>
   );
 }
+
+export function IconeMais({ className }: IconeProps) {
+  return (
+    <Icone className={className}>
+      <path d="M12 5v14M5 12h14" />
+    </Icone>
+  );
+}
+
+export function IconeRelogio({ className }: IconeProps) {
+  return (
+    <Icone className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </Icone>
+  );
+}
+
+export function IconeInfo({ className }: IconeProps) {
+  return (
+    <Icone className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v6" />
+      <circle cx="12" cy="7.5" r="0.5" fill="currentColor" />
+    </Icone>
+  );
+}
+
+export function IconeAlerta({ className }: IconeProps) {
+  return (
+    <Icone className={className}>
+      <path d="M12 3 2.5 20h19L12 3Z" />
+      <path d="M12 9v5" />
+      <circle cx="12" cy="17" r="0.5" fill="currentColor" />
+    </Icone>
+  );
+}
+
+export function IconeLixeira({ className }: IconeProps) {
+  return (
+    <Icone className={className}>
+      <path d="M4 7h16" />
+      <path d="M9 7V4h6v3" />
+      <path d="M6 7l1 13h10l1-13" />
+    </Icone>
+  );
+}
+
+export function IconeLivro({ className }: IconeProps) {
+  return (
+    <Icone className={className}>
+      <path d="M4 5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2V5Z" />
+      <path d="M8 7h7" />
+    </Icone>
+  );
+}
+
+export function IconeX({ className }: IconeProps) {
+  return (
+    <Icone className={className}>
+      <path d="M6 6l12 12M18 6 6 18" />
+    </Icone>
+  );
+}
+
+export function IconeAtualizar({ className }: IconeProps) {
+  return (
+    <Icone className={className}>
+      <path d="M20 11a8 8 0 1 0-2.3 6.3" />
+      <path d="M20 4v7h-7" />
+    </Icone>
+  );
+}

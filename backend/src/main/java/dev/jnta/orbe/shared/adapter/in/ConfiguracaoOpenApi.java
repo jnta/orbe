@@ -6,6 +6,7 @@ import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import java.util.List;
+import java.util.Map;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -23,8 +24,9 @@ public class ConfiguracaoOpenApi {
                 .title("Orbe API")
                 .version("v1")
                 .description(
-                    "Contrato público do Orbe (walking skeleton Tasks/Focus). Sessão em cookie"
-                        + " HttpOnly; mutações exigem token CSRF no cabeçalho X-XSRF-TOKEN."))
+                    "Contrato público do Orbe (walking skeleton Tasks/Focus + Hoje). Sessão em"
+                        + " cookie HttpOnly; mutações exigem token CSRF no cabeçalho"
+                        + " X-XSRF-TOKEN."))
         .components(
             new Components()
                 .addSecuritySchemes(
@@ -36,32 +38,40 @@ public class ConfiguracaoOpenApi {
   }
 
   /**
-   * OpenAPI 3.1: um $ref anulável é expresso como oneOf [$ref, null], e não como {@code type: null}
-   * ao lado do {@code $ref}. Ajusta o campo {@code SessaoAtivaResposta.sessao}, que é {@code null}
-   * quando não há sessão aberta.
+   * OpenAPI 3.1: um $ref anulável precisa ser expresso como oneOf [$ref, null], não como {@code
+   * type: null} ao lado do {@code $ref} (o Springdoc emite a forma combinada). Ajusta qualquer
+   * propriedade anulável desse tipo em todos os schemas.
    */
   @Bean
-  public OpenApiCustomizer ajustarSessaoAnulavel() {
+  public OpenApiCustomizer ajustarReferenciasAnulaveis() {
     return openApi -> {
       Components componentes = openApi.getComponents();
       if (componentes == null || componentes.getSchemas() == null) {
         return;
       }
-      Schema<?> schema = componentes.getSchemas().get("SessaoAtivaResposta");
-      if (schema == null || schema.getProperties() == null) {
-        return;
+      for (Schema<?> schema : componentes.getSchemas().values()) {
+        if (schema.getProperties() == null) {
+          continue;
+        }
+        Map<String, Schema> propriedades = schema.getProperties();
+        for (Map.Entry<String, Schema> entrada : propriedades.entrySet()) {
+          Schema<?> original = entrada.getValue();
+          if (original == null || original.get$ref() == null || !anulavel(original)) {
+            continue;
+          }
+          Schema<Object> substituto = new Schema<>();
+          substituto.setDescription(original.getDescription());
+          Schema<Object> nulo = new Schema<>();
+          nulo.addType("null");
+          substituto.setOneOf(List.of(new Schema<>().$ref(original.get$ref()), nulo));
+          entrada.setValue(substituto);
+        }
       }
-      Object propriedade = schema.getProperties().get("sessao");
-      if (!(propriedade instanceof Schema<?> original)) {
-        return;
-      }
-      Schema<Object> anulavel = new Schema<>();
-      anulavel.setDescription(original.getDescription());
-      Schema<Object> nulo = new Schema<>();
-      nulo.addType("null");
-      anulavel.setOneOf(
-          List.of(new Schema<>().$ref("#/components/schemas/SessaoFocoResposta"), nulo));
-      schema.getProperties().put("sessao", anulavel);
     };
+  }
+
+  private static boolean anulavel(Schema<?> schema) {
+    return "null".equals(schema.getType())
+        || (schema.getTypes() != null && schema.getTypes().contains("null"));
   }
 }

@@ -150,6 +150,18 @@ public record SessaoFoco(
     return total;
   }
 
+  /**
+   * Tempo trabalhado (sem pausas) da sessão que cai dentro da janela [inicioJanela, fimJanela).
+   * Usado pelos indicadores diários; intervalos que cruzam a meia-noite são recortados por dia.
+   */
+  public Duration duracaoTrabalhadaEntre(Instant inicioJanela, Instant fimJanela, Instant agora) {
+    Duration total = Duration.ZERO;
+    for (IntervaloSessao intervalo : intervalos) {
+      total = total.plus(intervalo.duracaoTrabalhoEntre(inicioJanela, fimJanela, agora));
+    }
+    return total;
+  }
+
   public boolean aberta() {
     return status != StatusSessao.ENCERRADA;
   }

@@ -50,4 +50,24 @@ public record IntervaloSessao(
   public Duration duracaoTrabalho(Instant agora) {
     return tipo == TipoIntervalo.TRABALHO ? duracao(agora) : Duration.ZERO;
   }
+
+  /**
+   * Porção de tempo trabalhado deste intervalo dentro da janela [inicioJanela, fimJanela). Pausas
+   * não contribuem; intervalo aberto é limitado a {@code agora}; o resultado nunca é negativo.
+   */
+  public Duration duracaoTrabalhoEntre(Instant inicioJanela, Instant fimJanela, Instant agora) {
+    Objects.requireNonNull(inicioJanela, "inicioJanela");
+    Objects.requireNonNull(fimJanela, "fimJanela");
+    Objects.requireNonNull(agora, "agora");
+    if (tipo != TipoIntervalo.TRABALHO || !inicioJanela.isBefore(fimJanela)) {
+      return Duration.ZERO;
+    }
+    Instant inicio = inicioEm.isAfter(inicioJanela) ? inicioEm : inicioJanela;
+    Instant fimDoIntervalo = fimEm != null ? fimEm : agora;
+    Instant fim = fimDoIntervalo.isBefore(fimJanela) ? fimDoIntervalo : fimJanela;
+    if (!fim.isAfter(inicio)) {
+      return Duration.ZERO;
+    }
+    return Duration.between(inicio, fim);
+  }
 }

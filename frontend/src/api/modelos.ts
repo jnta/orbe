@@ -55,3 +55,65 @@ export interface SessaoUsuario {
   autenticado: boolean;
   usuario: string | null;
 }
+
+export type SemanaDescoberta = 'atual' | 'anterior';
+
+export interface Compromisso {
+  id: string;
+  titulo: string;
+  dia: string;
+  inicio: string;
+  fim: string | null;
+  criadoEm: string;
+}
+
+export interface ProximaTarefa {
+  id: string;
+  titulo: string;
+}
+
+export interface ProximoCompromisso {
+  compromisso: Compromisso;
+  emAndamento: boolean;
+}
+
+export interface IndicadoresHoje {
+  focoTrabalhadoMs: number | null;
+  tempoReservadoMs: number | null;
+  compromissosSemDuracao: number;
+  tarefasConcluidasHoje: number | null;
+}
+
+export interface RegistroDescoberta {
+  dia: string;
+  semana: SemanaDescoberta;
+  duracaoMs: number;
+}
+
+export interface Descoberta {
+  periodoInicio: string;
+  periodoFim: string;
+  comparacaoInicio: string;
+  comparacaoFim: string;
+  totalPeriodoMs: number;
+  totalComparacaoMs: number;
+  diasComRegistroPeriodo: number;
+  diasComRegistroComparacao: number;
+  registros: RegistroDescoberta[];
+}
+
+export interface HojeLeitura {
+  dia: string;
+  geradoEm: string;
+  compromissos: Compromisso[];
+  proximoCompromisso: ProximoCompromisso | null;
+  proximaTarefa: ProximaTarefa | null;
+  indicadores: IndicadoresHoje;
+  descoberta: Descoberta | null;
+}
+
+export interface CriarCompromissoEntrada {
+  titulo: string;
+  inicio: string;
+  fim: string | null;
+}
