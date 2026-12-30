@@ -1889,6 +1889,151 @@ class WalkingSkeletonIntegrationTest {
   }
 
   @Test
+  void estudoReconciliaTarefaConcluidaEmTasksEReabreParaNovaSessao() throws Exception {
+    SessaoAutenticada sessao = autenticar();
+    MvcResult criado =
+        mockMvc
+            .perform(
+                autenticada(
+                    post("/api/v1/estudos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"titulo\":\"Tarefa compartilhada\"}"),
+                    sessao))
+            .andExpect(status().isCreated())
+            .andReturn();
+    String corpo = criado.getResponse().getContentAsString();
+    String itemId = com.jayway.jsonpath.JsonPath.read(corpo, "$.id");
+    String tarefaId = com.jayway.jsonpath.JsonPath.read(corpo, "$.tarefaId");
+
+    mockMvc
+        .perform(autenticada(post("/api/v1/tarefas/{id}/concluir", tarefaId), sessao))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("concluida"));
+    mockMvc
+        .perform(get("/api/v1/estudos/{id}", itemId).session(sessao.sessao()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("concluido"));
+    mockMvc
+        .perform(get("/api/v1/estudos").session(sessao.sessao()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.itens[0].status").value("concluido"));
+    mockMvc
+        .perform(autenticada(post("/api/v1/estudos/{id}/sessao/iniciar", itemId), sessao))
+        .andExpect(status().isConflict())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.detail").value(containsString("concluída")));
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT status FROM study_itens WHERE id = ?",
+                String.class,
+                UUID.fromString(itemId)))
+        .isEqualTo("na_fila");
+    mockMvc
+        .perform(autenticada(post("/api/v1/estudos/{id}/reabrir", itemId), sessao))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("na_fila"));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT status FROM tarefas WHERE id = ?", String.class, UUID.fromString(tarefaId)))
+        .isEqualTo("aberta");
+    mockMvc
+        .perform(autenticada(post("/api/v1/estudos/{id}/sessao/iniciar", itemId), sessao))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.statusSessao").value("ativa"));
+  }
+
+  @Test
+  void estudoIgnoraSessaoCurtaEncerradaPorTasksEContaSessaoValida() throws Exception {
+    SessaoAutenticada sessao = autenticar();
+    MvcResult criado =
+        mockMvc
+            .perform(
+                autenticada(
+                    post("/api/v1/estudos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"titulo\":\"Sessões por Tasks\"}"),
+                    sessao))
+            .andExpect(status().isCreated())
+            .andReturn();
+    String corpo = criado.getResponse().getContentAsString();
+    String itemId = com.jayway.jsonpath.JsonPath.read(corpo, "$.id");
+    String tarefaId = com.jayway.jsonpath.JsonPath.read(corpo, "$.tarefaId");
+
+    MvcResult focoCurto =
+        mockMvc
+            .perform(
+                autenticada(
+                    post("/api/v1/foco/iniciar")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tarefaId\":\"" + tarefaId + "\"}"),
+                    sessao))
+            .andExpect(status().isOk())
+            .andReturn();
+    String focoCurtoId =
+        com.jayway.jsonpath.JsonPath.read(focoCurto.getResponse().getContentAsString(), "$.id");
+    relogio.avancar(Duration.ofMillis(412));
+    mockMvc
+        .perform(autenticada(post("/api/v1/foco/{id}/encerrar", focoCurtoId), sessao))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(get("/api/v1/estudos/{id}", itemId).session(sessao.sessao()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalSessoes").value(0))
+        .andExpect(jsonPath("$.totalDuracaoMs").value(0))
+        .andExpect(jsonPath("$.sessoes").isEmpty());
+    mockMvc
+        .perform(get("/api/v1/estudos").session(sessao.sessao()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.resumo.totalSessoes").value(0))
+        .andExpect(jsonPath("$.resumo.totalDuracaoMs").value(0));
+
+    mockMvc
+        .perform(autenticada(delete("/api/v1/estudos/{id}", itemId), sessao))
+        .andExpect(status().isNoContent());
+    mockMvc
+        .perform(autenticada(post("/api/v1/estudos/{id}/restaurar", itemId), sessao))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalSessoes").value(0));
+
+    MvcResult focoLongo =
+        mockMvc
+            .perform(
+                autenticada(
+                    post("/api/v1/foco/iniciar")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tarefaId\":\"" + tarefaId + "\"}"),
+                    sessao))
+            .andExpect(status().isOk())
+            .andReturn();
+    String focoLongoId =
+        com.jayway.jsonpath.JsonPath.read(focoLongo.getResponse().getContentAsString(), "$.id");
+    relogio.avancar(Duration.ofMinutes(20));
+    mockMvc
+        .perform(autenticada(post("/api/v1/foco/{id}/encerrar", focoLongoId), sessao))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(get("/api/v1/estudos/{id}", itemId).session(sessao.sessao()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("na_fila"))
+        .andExpect(jsonPath("$.totalSessoes").value(1))
+        .andExpect(jsonPath("$.totalDuracaoMs").value(20 * 60_000))
+        .andExpect(jsonPath("$.sessoes.length()").value(1))
+        .andExpect(jsonPath("$.sessoes[0].duracaoTrabalhadaMs").value(20 * 60_000))
+        .andExpect(jsonPath("$.sessoes[0].decisaoConclusao").value("nao_informar"))
+        .andExpect(jsonPath("$.sessoes[0].dificuldade").value(nullValue()));
+
+    mockMvc
+        .perform(autenticada(delete("/api/v1/estudos/{id}", itemId), sessao))
+        .andExpect(status().isNoContent());
+    mockMvc
+        .perform(autenticada(post("/api/v1/estudos/{id}/restaurar", itemId), sessao))
+        .andExpect(status().isConflict())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.detail").value(containsString("não podem ser restaurados")));
+  }
+
+  @Test
   void capturaEstudoETarefaConfirmadasConcorrentementeSaoIdempotentes() throws Exception {
     List<SessaoAutenticada> sessoes =
         List.of(autenticar(), autenticar(), autenticar(), autenticar());
@@ -2092,6 +2237,10 @@ class WalkingSkeletonIntegrationTest {
         .andExpect(jsonPath("$.paths['/api/v1/estudos/{id}'].delete").exists())
         .andExpect(jsonPath("$.paths['/api/v1/estudos/{id}/mover'].post").exists())
         .andExpect(jsonPath("$.paths['/api/v1/estudos/{id}/restaurar'].post").exists())
+        .andExpect(
+            jsonPath(
+                    "$.paths['/api/v1/estudos/{id}/restaurar'].post.responses['409'].content['application/problem+json'].schema.$ref")
+                .value("#/components/schemas/ProblemDetails"))
         .andExpect(jsonPath("$.paths['/api/v1/estudos/{id}/concluir'].post").exists())
         .andExpect(jsonPath("$.paths['/api/v1/estudos/{id}/reabrir'].post").exists())
         .andExpect(jsonPath("$.paths['/api/v1/estudos/{id}/sessao/iniciar'].post").exists())

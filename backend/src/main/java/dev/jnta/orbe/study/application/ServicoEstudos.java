@@ -17,8 +17,10 @@ import dev.jnta.orbe.study.domain.SessaoEstudo;
 import dev.jnta.orbe.study.domain.SessaoRealizada;
 import dev.jnta.orbe.study.domain.StatusItemEstudo;
 import dev.jnta.orbe.tasks.ComandosDeTasks;
+import dev.jnta.orbe.tasks.ConsultasDeTasks;
 import dev.jnta.orbe.tasks.FocoDeTasks;
 import dev.jnta.orbe.tasks.FocoResumo;
+import dev.jnta.orbe.tasks.TarefaDetalhe;
 import dev.jnta.orbe.tasks.TarefaResumo;
 import java.time.Clock;
 import java.time.Instant;
@@ -45,16 +47,19 @@ public class ServicoEstudos implements ComandosDeEstudos, ConsultasDeEstudos {
 
   private final EstudoRepositorio repositorio;
   private final ComandosDeTasks comandosDeTasks;
+  private final ConsultasDeTasks consultasDeTasks;
   private final FocoDeTasks focoDeTasks;
   private final Clock relogio;
 
   public ServicoEstudos(
       EstudoRepositorio repositorio,
       ComandosDeTasks comandosDeTasks,
+      ConsultasDeTasks consultasDeTasks,
       FocoDeTasks focoDeTasks,
       Clock relogio) {
     this.repositorio = repositorio;
     this.comandosDeTasks = comandosDeTasks;
+    this.consultasDeTasks = consultasDeTasks;
     this.focoDeTasks = focoDeTasks;
     this.relogio = relogio;
   }
@@ -175,7 +180,7 @@ public class ServicoEstudos implements ComandosDeEstudos, ConsultasDeEstudos {
     if (!item.removido()) {
       return detalharComFoco(item, focoDeTasks.ativa().orElse(null));
     }
-    if (!focoDeTasks.encerradasDaTarefa(item.tarefaId()).isEmpty()) {
+    if (!sessoesRegistradasDaTarefa(item.tarefaId()).isEmpty()) {
       throw ErroDeDominio.conflito("Itens com sessões registradas não podem ser restaurados.");
     }
     ItemEstudo restaurado = item.restaurar(relogio.instant());
@@ -202,13 +207,17 @@ public class ServicoEstudos implements ComandosDeEstudos, ConsultasDeEstudos {
   @Transactional
   public EstudoDetalhado reabrir(UUID id) {
     ItemEstudo item = carregarAtivoParaAtualizar(id);
-    if (!item.concluido()) {
+    boolean tarefaConcluida = tarefaConcluida(item);
+    if (!item.concluido() && !tarefaConcluida) {
       return detalharComFoco(item, focoDeTasks.ativa().orElse(null));
     }
-    ItemEstudo reaberto = item.reabrir(relogio.instant());
-    repositorio.atualizar(reaberto, item.versao());
+    ItemEstudo base = item;
+    if (item.concluido()) {
+      base = item.reabrir(relogio.instant());
+      repositorio.atualizar(base, item.versao());
+    }
     comandosDeTasks.reabrirTarefa(item.tarefaId());
-    return detalharComFoco(reaberto, focoDeTasks.ativa().orElse(null));
+    return detalharComFoco(base, focoDeTasks.ativa().orElse(null));
   }
 
   @Transactional
@@ -217,6 +226,10 @@ public class ServicoEstudos implements ComandosDeEstudos, ConsultasDeEstudos {
     if (item.concluido()) {
       throw ErroDeDominio.conflito(
           "Não é possível iniciar uma sessão em um item concluído. Reabra o item primeiro.");
+    }
+    if (tarefaConcluida(item)) {
+      throw ErroDeDominio.conflito(
+          "A tarefa compartilhada está concluída. Reabra o item para iniciar uma sessão.");
     }
     Optional<FocoResumo> aberta = focoDeTasks.ativa();
     if (aberta.isPresent()) {
@@ -357,10 +370,7 @@ public class ServicoEstudos implements ComandosDeEstudos, ConsultasDeEstudos {
                 Collectors.toMap(
                     SessaoEstudo::sessaoFocoId, sessao -> sessao, (primeiro, segundo) -> primeiro));
     List<SessaoRealizada> sessoes = new ArrayList<>();
-    for (FocoResumo foco : focoDeTasks.encerradasDaTarefa(item.tarefaId())) {
-      if (!foco.encerrada()) {
-        continue;
-      }
+    for (FocoResumo foco : sessoesRegistradasDaTarefa(item.tarefaId())) {
       Instant encerradaEm = Objects.requireNonNull(foco.encerradaEm());
       @Nullable SessaoEstudo metadado = metadados.get(foco.id());
       DecisaoConclusao decisao =
@@ -378,14 +388,29 @@ public class ServicoEstudos implements ComandosDeEstudos, ConsultasDeEstudos {
     ResumoDeEstudo resumo = FilaDeEstudos.resumir(sessoes);
     return new EstudoDetalhado(
         item,
-        statusEfetivo(item, focoAtivo),
+        statusEfetivo(item, focoAtivo, tarefaConcluida(item)),
         sessoes,
         resumo.totalSessoes(),
         resumo.totalDuracaoMs());
   }
 
-  private static StatusItemEstudo statusEfetivo(ItemEstudo item, @Nullable FocoResumo focoAtivo) {
-    if (item.concluido()) {
+  private List<FocoResumo> sessoesRegistradasDaTarefa(UUID tarefaId) {
+    return focoDeTasks.encerradasDaTarefa(tarefaId).stream()
+        .filter(FocoResumo::encerrada)
+        .filter(foco -> foco.duracaoTrabalhadaMs() >= FilaDeEstudos.DURACAO_MINIMA_REGISTRO_MS)
+        .toList();
+  }
+
+  private boolean tarefaConcluida(ItemEstudo item) {
+    return consultasDeTasks
+        .buscarTarefa(item.tarefaId())
+        .map(TarefaDetalhe::concluida)
+        .orElse(false);
+  }
+
+  private static StatusItemEstudo statusEfetivo(
+      ItemEstudo item, @Nullable FocoResumo focoAtivo, boolean tarefaConcluida) {
+    if (item.concluido() || tarefaConcluida) {
       return StatusItemEstudo.CONCLUIDO;
     }
     if (focoAtivo != null && focoAtivo.tarefaId().equals(item.tarefaId())) {

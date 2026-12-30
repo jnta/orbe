@@ -4,6 +4,7 @@ import dev.jnta.orbe.tasks.ComandosDeTasks;
 import dev.jnta.orbe.tasks.ConsultasDeTasks;
 import dev.jnta.orbe.tasks.FocoDiario;
 import dev.jnta.orbe.tasks.TarefaAbertaResumo;
+import dev.jnta.orbe.tasks.TarefaDetalhe;
 import dev.jnta.orbe.tasks.TarefaResumo;
 import dev.jnta.orbe.tasks.application.port.out.SessaoFocoRepositorio;
 import dev.jnta.orbe.tasks.application.port.out.TarefaRepositorio;
@@ -95,6 +96,15 @@ public class ServicoConsultasDeTasks implements ConsultasDeTasks, ComandosDeTask
     return tarefas
         .buscarPorTituloIgnorandoCaixa(titulo)
         .map(tarefa -> new TarefaResumo(tarefa.id(), tarefa.titulo()));
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public Optional<TarefaDetalhe> buscarTarefa(UUID id) {
+    Objects.requireNonNull(id, "id");
+    return tarefas
+        .buscarPorId(id)
+        .map(tarefa -> new TarefaDetalhe(tarefa.id(), tarefa.titulo(), tarefa.status().valor()));
   }
 
   @Override

@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * API pública de consultas do módulo {@code tasks} para outros módulos (ex.: {@code today}). Não
@@ -29,4 +30,7 @@ public interface ConsultasDeTasks {
    * título informado. Usada para sinalizar potenciais duplicatas sem expor a tabela de tarefas.
    */
   Optional<TarefaResumo> buscarPorTituloSemelhante(String titulo);
+
+  /** Situação atual da tarefa (id, título e status aberta/concluida), se existir. */
+  Optional<TarefaDetalhe> buscarTarefa(UUID id);
 }

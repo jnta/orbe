@@ -305,6 +305,13 @@ public class EstudosController {
         content =
             @Content(
                 mediaType = "application/problem+json",
+                schema = @Schema(implementation = ProblemaResposta.class))),
+    @ApiResponse(
+        responseCode = "409",
+        description = "Item com sessões registradas não pode ser restaurado ou conflito de versão",
+        content =
+            @Content(
+                mediaType = "application/problem+json",
                 schema = @Schema(implementation = ProblemaResposta.class)))
   })
   public ItemEstudoResposta restaurar(@PathVariable UUID id) {

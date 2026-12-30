@@ -1181,6 +1181,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Item com sessões registradas não pode ser restaurado ou conflito de versão",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
