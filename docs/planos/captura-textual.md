@@ -1,6 +1,6 @@
 # Plano técnico — Captura textual global (#8)
 
-- **Status:** implementado na worktree isolada (`/home/jnta/Documents/Code/worktrees/orbe-captura-textual`, branch `feat/captura-textual`); 2 achados altos da revisão independente da Orbe · Prova corrigidos em commits novos; checks verdes; aguardando novo ciclo de verify/APPROVE e decisão de merge/PR
+- **Status:** concluído; 2ª rodada da revisão independente + verify APPROVE em `b43ebf6`; PR #13 mergeado em `main` (`fac864f`, 30/12/2026); aguardando homologação de Jonata
 - **Data:** 30/12/2026
 - **Base:** `origin/main` em `a52164b` (inclui Hoje real #7 e plano/protótipo UX/UI da Rotina diária)
 - **Issue:** [#8 Captura textual global](https://github.com/jnta/orbe/issues/8)
