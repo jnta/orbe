@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { sair } from '../api/cliente';
 import type { SessaoUsuario } from '../api/modelos';
@@ -8,12 +8,15 @@ import {
   Alerta,
   Botao,
   IconeHoje,
+  IconeMais,
   IconePainel,
   IconeSair,
   IconeTarefas,
   MarcaOrbe,
 } from '../design-system/componentes';
-import { chaves } from './consultas';
+import { DialogoCaptura } from '../modules/capture/DialogoCaptura';
+import { badgeDoRascunho } from '../modules/capture/logica';
+import { chaves, opcoesRascunhoCaptura } from './consultas';
 import { IndicadorDeFoco } from './IndicadorDeFoco';
 import { mensagemDeErro } from './foco/duracao';
 
@@ -37,6 +40,74 @@ export function AppShell({ usuario, children }: Props) {
   const navegar = useNavigate();
   const caminho = useRouterState({ select: (estado) => estado.location.pathname });
   const [recolhida, setRecolhida] = useState<boolean>(lerPreferencia);
+  const [capturaAberta, setCapturaAberta] = useState(false);
+  const [anuncioCaptura, setAnuncioCaptura] = useState('');
+  const rascunhoCaptura = useQuery(opcoesRascunhoCaptura);
+  const botaoCapturaRef = useRef<HTMLButtonElement>(null);
+  const origemCapturaRef = useRef<HTMLElement | null>(null);
+  const estavaComCapturaAbertaRef = useRef(false);
+
+  const abrirCaptura = useCallback(() => {
+    const ativo = document.activeElement;
+    origemCapturaRef.current =
+      ativo instanceof HTMLElement && ativo !== document.body && ativo !== document.documentElement
+        ? ativo
+        : null;
+    setCapturaAberta(true);
+  }, []);
+
+  const fecharCaptura = useCallback(() => {
+    setCapturaAberta(false);
+  }, []);
+
+  const anunciarCaptura = useCallback((mensagem: string) => {
+    setAnuncioCaptura(mensagem);
+  }, []);
+
+  useEffect(() => {
+    function aoTeclarForaDeCampo(evento: KeyboardEvent) {
+      if (evento.defaultPrevented || evento.repeat) return;
+      if (evento.key.toLowerCase() !== 'c' || evento.ctrlKey || evento.metaKey || evento.altKey) {
+        return;
+      }
+      if (document.querySelector('dialog[open]') !== null) return;
+      const alvo = evento.target;
+      if (alvo instanceof HTMLElement) {
+        if (alvo.isContentEditable) return;
+        const tag = alvo.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (alvo.closest('[contenteditable="true"], dialog') !== null) return;
+      }
+      evento.preventDefault();
+      abrirCaptura();
+    }
+    document.addEventListener('keydown', aoTeclarForaDeCampo);
+    return () => document.removeEventListener('keydown', aoTeclarForaDeCampo);
+  }, [abrirCaptura]);
+
+  useEffect(() => {
+    if (capturaAberta) {
+      estavaComCapturaAbertaRef.current = true;
+      return undefined;
+    }
+    if (!estavaComCapturaAbertaRef.current) return undefined;
+    estavaComCapturaAbertaRef.current = false;
+    const id = window.setTimeout(() => {
+      const origem = origemCapturaRef.current;
+      if (
+        origem !== null &&
+        document.contains(origem) &&
+        !(origem instanceof HTMLButtonElement && origem.disabled) &&
+        origem.offsetParent !== null
+      ) {
+        origem.focus();
+      } else {
+        botaoCapturaRef.current?.focus();
+      }
+      origemCapturaRef.current = null;
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [capturaAberta]);
 
   const logout = useMutation({
     mutationFn: sair,
@@ -62,6 +133,7 @@ export function AppShell({ usuario, children }: Props) {
 
   const caminhoAtivoHoje = caminho === '/';
   const caminhoAtivoTasks = caminho === '/tasks';
+  const badgeCaptura = badgeDoRascunho(rascunhoCaptura.data ?? null);
 
   return (
     <div
@@ -87,6 +159,28 @@ export function AppShell({ usuario, children }: Props) {
             <IconePainel />
           </button>
         </div>
+
+        <button
+          ref={botaoCapturaRef}
+          type="button"
+          className="orbe-button orbe-button--primario shell__captura"
+          onClick={abrirCaptura}
+          title="Atalho: C (fora de campos de texto)"
+          aria-keyshortcuts="C"
+        >
+          <IconeMais />
+          <span className="shell__captura-texto">Capturar</span>
+          {badgeCaptura === '' ? (
+            <kbd className="kbd" aria-hidden="true">
+              C
+            </kbd>
+          ) : (
+            <>
+              <span className="captura-badge">{badgeCaptura}</span>
+              <span className="sr-only">Atalho C</span>
+            </>
+          )}
+        </button>
 
         <nav className="shell__nav" aria-label="Navegação principal">
           <Link
@@ -129,6 +223,15 @@ export function AppShell({ usuario, children }: Props) {
       <main id="conteudo" className="shell__main" tabIndex={-1}>
         {children}
       </main>
+
+      <DialogoCaptura
+        aberto={capturaAberta}
+        aoFechar={fecharCaptura}
+        aoAnunciar={anunciarCaptura}
+      />
+      <p id="anuncio-captura" className="sr-only" role="status" aria-live="polite">
+        {anuncioCaptura}
+      </p>
     </div>
   );
 }

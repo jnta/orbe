@@ -1,11 +1,14 @@
 package dev.jnta.orbe.tasks.application;
 
+import dev.jnta.orbe.tasks.ComandosDeTasks;
 import dev.jnta.orbe.tasks.ConsultasDeTasks;
 import dev.jnta.orbe.tasks.FocoDiario;
 import dev.jnta.orbe.tasks.TarefaAbertaResumo;
+import dev.jnta.orbe.tasks.TarefaResumo;
 import dev.jnta.orbe.tasks.application.port.out.SessaoFocoRepositorio;
 import dev.jnta.orbe.tasks.application.port.out.TarefaRepositorio;
 import dev.jnta.orbe.tasks.domain.SessaoFoco;
+import dev.jnta.orbe.tasks.domain.Tarefa;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -17,18 +20,23 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Implementação interna da API pública de consultas de {@code tasks}. */
+/** Implementação interna da API pública de consultas e comandos de {@code tasks}. */
 @Service
-public class ServicoConsultasDeTasks implements ConsultasDeTasks {
+public class ServicoConsultasDeTasks implements ConsultasDeTasks, ComandosDeTasks {
 
   private final TarefaRepositorio tarefas;
   private final SessaoFocoRepositorio sessoes;
+  private final ServicoTarefas servicoTarefas;
   private final Clock relogio;
 
   public ServicoConsultasDeTasks(
-      TarefaRepositorio tarefas, SessaoFocoRepositorio sessoes, Clock relogio) {
+      TarefaRepositorio tarefas,
+      SessaoFocoRepositorio sessoes,
+      ServicoTarefas servicoTarefas,
+      Clock relogio) {
     this.tarefas = tarefas;
     this.sessoes = sessoes;
+    this.servicoTarefas = servicoTarefas;
     this.relogio = relogio;
   }
 
@@ -74,5 +82,24 @@ public class ServicoConsultasDeTasks implements ConsultasDeTasks {
     Instant inicioDia = dia.atStartOfDay(fuso).toInstant();
     Instant fimDia = dia.plusDays(1).atStartOfDay(fuso).toInstant();
     return tarefas.contarConcluidasEntre(inicioDia, fimDia);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public Optional<TarefaResumo> buscarPorTituloSemelhante(String titulo) {
+    Objects.requireNonNull(titulo, "titulo");
+    if (titulo.trim().isEmpty()) {
+      return Optional.empty();
+    }
+    return tarefas
+        .buscarPorTituloIgnorandoCaixa(titulo)
+        .map(tarefa -> new TarefaResumo(tarefa.id(), tarefa.titulo()));
+  }
+
+  @Override
+  @Transactional
+  public TarefaResumo criarTarefa(String titulo) {
+    Tarefa tarefa = servicoTarefas.criar(titulo);
+    return new TarefaResumo(tarefa.id(), tarefa.titulo());
   }
 }

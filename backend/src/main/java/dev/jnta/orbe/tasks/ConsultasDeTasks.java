@@ -23,4 +23,10 @@ public interface ConsultasDeTasks {
 
   /** Quantidade de tarefas concluídas cujo instante de conclusão cai no dia local informado. */
   int tarefasConcluidasNoDia(LocalDate dia, ZoneId fuso);
+
+  /**
+   * Primeira tarefa (aberta ou concluída) cujo título, normalizado por trim e caixa, é igual ao
+   * título informado. Usada para sinalizar potenciais duplicatas sem expor a tabela de tarefas.
+   */
+  Optional<TarefaResumo> buscarPorTituloSemelhante(String titulo);
 }

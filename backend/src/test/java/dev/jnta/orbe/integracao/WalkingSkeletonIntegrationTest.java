@@ -2,8 +2,11 @@ package dev.jnta.orbe.integracao;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -24,9 +27,18 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BiFunction;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -43,6 +55,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -91,18 +104,19 @@ class WalkingSkeletonIntegrationTest {
   @BeforeEach
   void limparEstado() {
     jdbc.execute(
-        "TRUNCATE TABLE intervalos_sessao, sessoes_foco, tarefas, today_compromissos"
+        "TRUNCATE TABLE intervalos_sessao, sessoes_foco, tarefas, today_compromissos,"
+            + " capture_itens_criados, capture_confirmacoes, capture_itens, capture_capturas"
             + " RESTART IDENTITY CASCADE");
     relogio.definir(INICIO);
   }
 
   @Test
-  void flywayAplicaMigracoesDeTasksEIdentity() {
+  void flywayAplicaMigracoesDeTasksIdentityTodayECapture() {
     Integer migracoes =
         jdbc.queryForObject(
-            "SELECT count(*) FROM flyway_schema_history WHERE success = true AND version IN ('202612290001', '202612290002', '202612300001')",
+            "SELECT count(*) FROM flyway_schema_history WHERE success = true AND version IN ('202612290001', '202612290002', '202612300001', '202612300002')",
             Integer.class);
-    assertThat(migracoes).isEqualTo(3);
+    assertThat(migracoes).isEqualTo(4);
   }
 
   @Test
@@ -120,6 +134,10 @@ class WalkingSkeletonIntegrationTest {
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
     mockMvc
         .perform(get("/api/v1/hoje"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    mockMvc
+        .perform(get("/api/v1/capturas/rascunho"))
         .andExpect(status().isUnauthorized())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
   }
@@ -516,6 +534,735 @@ class WalkingSkeletonIntegrationTest {
   }
 
   @Test
+  void capturaParcialComEstudoEDuplicataNaoBloqueiaTarefaPronta() throws Exception {
+    servicoTarefas.criar("Ligar para o dentista");
+    SessaoAutenticada sessao = autenticar();
+
+    MvcResult criada =
+        mockMvc
+            .perform(
+                autenticada(
+                    post("/api/v1/capturas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                            "{\"texto\":\"Estudar 40 min de estatística; ligar para o dentista;"
+                                + " enviar proposta\",\"chaveIdempotencia\":\"cap-parcial-1\"}"),
+                    sessao))
+            .andExpect(status().isCreated())
+            .andExpect(
+                jsonPath("$.textoOriginal")
+                    .value("Estudar 40 min de estatística; ligar para o dentista; enviar proposta"))
+            .andExpect(jsonPath("$.status").value("aberta"))
+            .andExpect(jsonPath("$.itens.length()").value(3))
+            .andExpect(jsonPath("$.itens[0].tipo").value("estudo"))
+            .andExpect(jsonPath("$.itens[0].titulo").value("Estudar estatística"))
+            .andExpect(jsonPath("$.itens[0].estimativaMinutos").value(40))
+            .andExpect(jsonPath("$.itens[0].status").value("pendente_estudo"))
+            .andExpect(
+                jsonPath("$.itens[0].motivo")
+                    .value(containsString("Estudos entram no próximo recorte")))
+            .andExpect(jsonPath("$.itens[1].titulo").value("Ligar para o dentista"))
+            .andExpect(jsonPath("$.itens[1].status").value("pendente_duplicata"))
+            .andExpect(jsonPath("$.itens[1].motivo").value(containsString("Ligar para o dentista")))
+            .andExpect(jsonPath("$.itens[2].tipo").value("tarefa"))
+            .andExpect(jsonPath("$.itens[2].titulo").value("Enviar proposta"))
+            .andExpect(jsonPath("$.itens[2].status").value("pronto"))
+            .andReturn();
+    String corpo = criada.getResponse().getContentAsString();
+    String capturaId = com.jayway.jsonpath.JsonPath.read(corpo, "$.id");
+    String itemEstudoId = com.jayway.jsonpath.JsonPath.read(corpo, "$.itens[0].id");
+    String itemProntoId = com.jayway.jsonpath.JsonPath.read(corpo, "$.itens[2].id");
+
+    mockMvc
+        .perform(
+            autenticada(
+                patch("/api/v1/capturas/{id}/itens/{itemId}", capturaId, itemEstudoId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"titulo\":\"Revisar estatística\",\"tipo\":\"estudo\","
+                            + "\"estimativaMinutos\":30,"
+                            + "\"referenciaUrl\":\"https://exemplo.org/estatistica\"}"),
+                sessao))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.itens[0].titulo").value("Revisar estatística"))
+        .andExpect(jsonPath("$.itens[0].estimativaMinutos").value(30))
+        .andExpect(jsonPath("$.itens[0].referenciaUrl").value("https://exemplo.org/estatistica"))
+        .andExpect(jsonPath("$.itens[0].status").value("pendente_estudo"));
+
+    mockMvc
+        .perform(
+            autenticada(
+                patch("/api/v1/capturas/{id}/itens/{itemId}", capturaId, itemProntoId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"titulo\":\"\",\"tipo\":\"tarefa\"}"),
+                sessao))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.itens[2].status").value("invalido"))
+        .andExpect(jsonPath("$.itens[2].erros[0].campo").value("titulo"))
+        .andExpect(jsonPath("$.itens[2].erros[0].mensagem").value(containsString("título")));
+
+    mockMvc
+        .perform(
+            autenticada(
+                patch("/api/v1/capturas/{id}/itens/{itemId}", capturaId, itemProntoId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"titulo\":\"Enviar proposta\",\"tipo\":\"tarefa\"}"),
+                sessao))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.itens[2].status").value("pronto"));
+
+    MvcResult confirmacao =
+        mockMvc
+            .perform(
+                autenticada(
+                    post("/api/v1/capturas/{id}/confirmar", capturaId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"chaveIdempotencia\":\"conf-parcial-1\"}"),
+                    sessao))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.capturaId").value(capturaId))
+            .andExpect(jsonPath("$.itensCriados.length()").value(1))
+            .andExpect(jsonPath("$.itensCriados[0].tipo").value("tarefa"))
+            .andExpect(jsonPath("$.itensCriados[0].titulo").value("Enviar proposta"))
+            .andExpect(jsonPath("$.captura.status").value("aberta"))
+            .andExpect(jsonPath("$.captura.itens.length()").value(2))
+            .andExpect(jsonPath("$.captura.itens[0].titulo").value("Revisar estatística"))
+            .andExpect(jsonPath("$.captura.itens[1].status").value("pendente_duplicata"))
+            .andReturn();
+    String referenciaId =
+        com.jayway.jsonpath.JsonPath.read(
+            confirmacao.getResponse().getContentAsString(), "$.itensCriados[0].referenciaId");
+    assertThat(servicoTarefas.buscar(UUID.fromString(referenciaId)).titulo())
+        .isEqualTo("Enviar proposta");
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM tarefas", Integer.class)).isEqualTo(2);
+
+    mockMvc
+        .perform(
+            autenticada(
+                post("/api/v1/capturas/{id}/confirmar", capturaId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"chaveIdempotencia\":\"conf-parcial-1\"}"),
+                sessao))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.itensCriados.length()").value(1))
+        .andExpect(jsonPath("$.itensCriados[0].referenciaId").value(referenciaId))
+        .andExpect(jsonPath("$.captura.itens.length()").value(2));
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM tarefas", Integer.class)).isEqualTo(2);
+
+    mockMvc
+        .perform(
+            autenticada(
+                post("/api/v1/capturas/{id}/confirmar", capturaId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"chaveIdempotencia\":\"conf-parcial-2\"}"),
+                sessao))
+        .andExpect(status().isConflict())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.detail").value("Não há itens prontos para confirmar."));
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM tarefas", Integer.class)).isEqualTo(2);
+
+    mockMvc
+        .perform(get("/api/v1/capturas/rascunho").session(sessao.sessao()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.captura.id").value(capturaId))
+        .andExpect(jsonPath("$.captura.itens.length()").value(2));
+  }
+
+  @Test
+  void capturaConfirmaTudoIdempotentementeEMarcaConfirmada() throws Exception {
+    SessaoAutenticada sessao = autenticar();
+    String corpoCriacao =
+        "{\"texto\":\"Ligar para o banco; enviar relatório\","
+            + "\"chaveIdempotencia\":\"cap-total-1\"}";
+
+    MvcResult criada =
+        mockMvc
+            .perform(
+                autenticada(
+                    post("/api/v1/capturas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoCriacao),
+                    sessao))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.itens.length()").value(2))
+            .andExpect(jsonPath("$.itens[0].status").value("pronto"))
+            .andExpect(jsonPath("$.itens[1].status").value("pronto"))
+            .andReturn();
+    String capturaId =
+        com.jayway.jsonpath.JsonPath.read(criada.getResponse().getContentAsString(), "$.id");
+
+    mockMvc
+        .perform(
+            autenticada(
+                post("/api/v1/capturas")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(corpoCriacao),
+                sessao))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(capturaId))
+        .andExpect(jsonPath("$.itens.length()").value(2));
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM capture_capturas", Integer.class))
+        .isEqualTo(1);
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM capture_itens", Integer.class))
+        .isEqualTo(2);
+
+    mockMvc
+        .perform(
+            autenticada(
+                post("/api/v1/capturas")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"texto\":\"Outro texto\",\"chaveIdempotencia\":\"cap-total-1\"}"),
+                sessao))
+        .andExpect(status().isConflict())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    mockMvc
+        .perform(
+            autenticada(
+                post("/api/v1/capturas")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"texto\":\"Enviar proposta\",\"chaveIdempotencia\":\"cap-total-2\"}"),
+                sessao))
+        .andExpect(status().isConflict())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.detail").value(containsString("rascunho de captura aberto")));
+
+    mockMvc
+        .perform(
+            autenticada(
+                post("/api/v1/capturas/{id}/confirmar", capturaId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"chaveIdempotencia\":\"conf-total-1\"}"),
+                sessao))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.itensCriados.length()").value(2))
+        .andExpect(jsonPath("$.itensCriados[0].titulo").value("Ligar para o banco"))
+        .andExpect(jsonPath("$.itensCriados[1].titulo").value("Enviar relatório"))
+        .andExpect(jsonPath("$.captura").value(nullValue()));
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM tarefas", Integer.class)).isEqualTo(2);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT status FROM capture_capturas WHERE id = ?",
+                String.class,
+                UUID.fromString(capturaId)))
+        .isEqualTo("confirmada");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM capture_itens_criados WHERE chave_confirmacao = ?",
+                Integer.class,
+                "conf-total-1"))
+        .isEqualTo(2);
+
+    mockMvc
+        .perform(get("/api/v1/capturas/rascunho").session(sessao.sessao()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.captura").value(nullValue()));
+
+    mockMvc
+        .perform(
+            autenticada(
+                post("/api/v1/capturas/{id}/confirmar", capturaId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"chaveIdempotencia\":\"conf-total-1\"}"),
+                sessao))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.itensCriados.length()").value(2))
+        .andExpect(jsonPath("$.captura").value(nullValue()));
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM tarefas", Integer.class)).isEqualTo(2);
+
+    mockMvc
+        .perform(
+            autenticada(
+                post("/api/v1/capturas/{id}/confirmar", capturaId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"chaveIdempotencia\":\"conf-total-2\"}"),
+                sessao))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.detail").value(containsString("já foi confirmada")));
+
+    mockMvc
+        .perform(autenticada(delete("/api/v1/capturas/{id}", capturaId), sessao))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.detail").value(containsString("rascunhos abertos")));
+
+    mockMvc
+        .perform(
+            autenticada(
+                post("/api/v1/capturas")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(corpoCriacao),
+                sessao))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(capturaId))
+        .andExpect(jsonPath("$.status").value("confirmada"))
+        .andExpect(jsonPath("$.itens.length()").value(0));
+  }
+
+  @Test
+  void capturaUmRascunhoAbertoIdempotenciaEDescarteSemGravar() throws Exception {
+    SessaoAutenticada sessao = autenticar();
+
+    mockMvc
+        .perform(get("/api/v1/capturas/rascunho").session(sessao.sessao()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.captura").value(nullValue()));
+
+    MvcResult criada =
+        mockMvc
+            .perform(
+                autenticada(
+                    post("/api/v1/capturas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                            "{\"texto\":\"Enviar proposta\"," + "\"chaveIdempotencia\":\"cap-a\"}"),
+                    sessao))
+            .andExpect(status().isCreated())
+            .andReturn();
+    String corpo = criada.getResponse().getContentAsString();
+    String capturaId = com.jayway.jsonpath.JsonPath.read(corpo, "$.id");
+    String itemId = com.jayway.jsonpath.JsonPath.read(corpo, "$.itens[0].id");
+
+    mockMvc
+        .perform(
+            autenticada(
+                post("/api/v1/capturas")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"texto\":\"Enviar proposta\",\"chaveIdempotencia\":\"cap-a\"}"),
+                sessao))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(capturaId));
+
+    mockMvc
+        .perform(
+            autenticada(delete("/api/v1/capturas/{id}/itens/{itemId}", capturaId, itemId), sessao))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.itens.length()").value(0));
+    mockMvc
+        .perform(get("/api/v1/capturas/rascunho").session(sessao.sessao()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.captura.textoOriginal").value("Enviar proposta"))
+        .andExpect(jsonPath("$.captura.itens.length()").value(0));
+
+    mockMvc
+        .perform(autenticada(delete("/api/v1/capturas/{id}", capturaId), sessao))
+        .andExpect(status().isNoContent());
+    mockMvc
+        .perform(get("/api/v1/capturas/rascunho").session(sessao.sessao()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.captura").value(nullValue()));
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM capture_capturas", Integer.class))
+        .isZero();
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM tarefas", Integer.class)).isZero();
+    mockMvc
+        .perform(autenticada(delete("/api/v1/capturas/{id}", capturaId), sessao))
+        .andExpect(status().isNotFound())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+    mockMvc
+        .perform(
+            autenticada(
+                post("/api/v1/capturas")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"texto\":\"Enviar proposta\",\"chaveIdempotencia\":\"cap-b\"}"),
+                sessao))
+        .andExpect(status().isCreated());
+  }
+
+  @Test
+  void capturaAmbiguidadeEDuplicataPodemSerResolvidasExplicitamente() throws Exception {
+    servicoTarefas.criar("Enviar proposta");
+    SessaoAutenticada sessao = autenticar();
+
+    MvcResult criada =
+        mockMvc
+            .perform(
+                autenticada(
+                    post("/api/v1/capturas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                            "{\"texto\":\"Talvez ligar para o contador; enviar proposta\","
+                                + "\"chaveIdempotencia\":\"cap-resolver\"}"),
+                    sessao))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.itens[0].origemAmbigua").value(true))
+            .andExpect(jsonPath("$.itens[0].status").value("pendente_revisao"))
+            .andExpect(jsonPath("$.itens[1].status").value("pendente_duplicata"))
+            .andReturn();
+    String corpo = criada.getResponse().getContentAsString();
+    String capturaId = com.jayway.jsonpath.JsonPath.read(corpo, "$.id");
+    String itemAmbiguoId = com.jayway.jsonpath.JsonPath.read(corpo, "$.itens[0].id");
+    String itemDuplicadoId = com.jayway.jsonpath.JsonPath.read(corpo, "$.itens[1].id");
+
+    mockMvc
+        .perform(
+            autenticada(
+                post("/api/v1/capturas/{id}/confirmar", capturaId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"chaveIdempotencia\":\"conf-resolver-0\"}"),
+                sessao))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.detail").value("Não há itens prontos para confirmar."));
+
+    mockMvc
+        .perform(
+            autenticada(
+                post(
+                    "/api/v1/capturas/{id}/itens/{itemId}/confirmar-interpretacao",
+                    capturaId,
+                    itemAmbiguoId),
+                sessao))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.itens[0].ambiguidadeResolvida").value(true))
+        .andExpect(jsonPath("$.itens[0].status").value("pronto"))
+        .andExpect(jsonPath("$.itens[1].status").value("pendente_duplicata"));
+
+    mockMvc
+        .perform(
+            autenticada(
+                post(
+                    "/api/v1/capturas/{id}/itens/{itemId}/manter-como-novo",
+                    capturaId,
+                    itemDuplicadoId),
+                sessao))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.itens[1].forcarNovo").value(true))
+        .andExpect(jsonPath("$.itens[1].status").value("pronto"));
+
+    mockMvc
+        .perform(
+            autenticada(
+                post("/api/v1/capturas/{id}/confirmar", capturaId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"chaveIdempotencia\":\"conf-resolver-1\"}"),
+                sessao))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.itensCriados.length()").value(2))
+        .andExpect(jsonPath("$.captura").value(nullValue()));
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM tarefas", Integer.class)).isEqualTo(3);
+  }
+
+  @Test
+  void capturaEstudoPendenteValidaCamposENaoConfirma() throws Exception {
+    SessaoAutenticada sessao = autenticar();
+    MvcResult criada =
+        mockMvc
+            .perform(
+                autenticada(
+                    post("/api/v1/capturas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                            "{\"texto\":\"Estudar 2 h de química\","
+                                + "\"chaveIdempotencia\":\"cap-estudo\"}"),
+                    sessao))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.itens[0].tipo").value("estudo"))
+            .andExpect(jsonPath("$.itens[0].titulo").value("Estudar química"))
+            .andExpect(jsonPath("$.itens[0].estimativaMinutos").value(120))
+            .andExpect(jsonPath("$.itens[0].status").value("pendente_estudo"))
+            .andReturn();
+    String corpo = criada.getResponse().getContentAsString();
+    String capturaId = com.jayway.jsonpath.JsonPath.read(corpo, "$.id");
+    String itemId = com.jayway.jsonpath.JsonPath.read(corpo, "$.itens[0].id");
+
+    mockMvc
+        .perform(
+            autenticada(
+                patch("/api/v1/capturas/{id}/itens/{itemId}", capturaId, itemId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"titulo\":\"Estudar química\",\"tipo\":\"estudo\","
+                            + "\"estimativaMinutos\":0}"),
+                sessao))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.itens[0].status").value("invalido"))
+        .andExpect(jsonPath("$.itens[0].erros[0].campo").value("estimativaMinutos"));
+
+    mockMvc
+        .perform(
+            autenticada(
+                patch("/api/v1/capturas/{id}/itens/{itemId}", capturaId, itemId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"titulo\":\"Estudar química\",\"tipo\":\"estudo\","
+                            + "\"estimativaMinutos\":40,"
+                            + "\"referenciaUrl\":\"ftp://exemplo.org\"}"),
+                sessao))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.itens[0].status").value("invalido"))
+        .andExpect(jsonPath("$.itens[0].erros[0].campo").value("referenciaUrl"));
+
+    mockMvc
+        .perform(
+            autenticada(
+                patch("/api/v1/capturas/{id}/itens/{itemId}", capturaId, itemId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"titulo\":\"Estudar química\",\"tipo\":\"estudo\","
+                            + "\"estimativaMinutos\":40,"
+                            + "\"referenciaUrl\":\"https://exemplo.org/quimica\"}"),
+                sessao))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.itens[0].status").value("pendente_estudo"));
+
+    mockMvc
+        .perform(
+            autenticada(
+                post("/api/v1/capturas/{id}/confirmar", capturaId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"chaveIdempotencia\":\"conf-estudo\"}"),
+                sessao))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.detail").value("Não há itens prontos para confirmar."));
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM tarefas", Integer.class)).isZero();
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM capture_confirmacoes", Integer.class))
+        .isZero();
+  }
+
+  @Test
+  void capturaSemItensECorpoInvalidoNaoCriamRascunhoECSRFProtegeMutacoes() throws Exception {
+    SessaoAutenticada sessao = autenticar();
+
+    mockMvc
+        .perform(
+            autenticada(
+                post("/api/v1/capturas")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"texto\":\"123 456\",\"chaveIdempotencia\":\"cap-vazio\"}"),
+                sessao))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.detail").value(containsString("Não encontramos itens")));
+    mockMvc
+        .perform(get("/api/v1/capturas/rascunho").session(sessao.sessao()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.captura").value(nullValue()));
+
+    mockMvc
+        .perform(
+            autenticada(
+                post("/api/v1/capturas")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"texto\":\"   \",\"chaveIdempotencia\":\"cap-invalida\"}"),
+                sessao))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.erros").isArray());
+    mockMvc
+        .perform(
+            autenticada(
+                post("/api/v1/capturas")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"texto\":\"Enviar proposta\"}"),
+                sessao))
+        .andExpect(status().isBadRequest());
+
+    mockMvc
+        .perform(
+            post("/api/v1/capturas")
+                .session(sessao.sessao())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"texto\":\"Enviar proposta\",\"chaveIdempotencia\":\"cap-sem-csrf\"}"))
+        .andExpect(status().isForbidden());
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM capture_capturas", Integer.class))
+        .isZero();
+  }
+
+  @Test
+  void capturaReconhecePalavrasChaveAcentuadasEmMaiuscula() throws Exception {
+    SessaoAutenticada sessao = autenticar();
+
+    MvcResult criada =
+        mockMvc
+            .perform(
+                autenticada(
+                    post("/api/v1/capturas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                            "{\"texto\":\"ESTATÍSTICA básica; NÃO SEI se ligar para o banco\","
+                                + "\"chaveIdempotencia\":\"cap-maiusculas\"}"),
+                    sessao))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.itens.length()").value(2))
+            .andExpect(jsonPath("$.itens[0].tipo").value("estudo"))
+            .andExpect(jsonPath("$.itens[0].titulo").value("ESTATÍSTICA básica"))
+            .andExpect(jsonPath("$.itens[0].status").value("pendente_estudo"))
+            .andExpect(jsonPath("$.itens[1].tipo").value("tarefa"))
+            .andExpect(jsonPath("$.itens[1].origemAmbigua").value(true))
+            .andExpect(jsonPath("$.itens[1].status").value("pendente_revisao"))
+            .andReturn();
+    String capturaId =
+        com.jayway.jsonpath.JsonPath.read(criada.getResponse().getContentAsString(), "$.id");
+
+    mockMvc
+        .perform(
+            autenticada(
+                post("/api/v1/capturas/{id}/confirmar", capturaId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"chaveIdempotencia\":\"conf-maiusculas\"}"),
+                sessao))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.detail").value("Não há itens prontos para confirmar."));
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM tarefas", Integer.class)).isZero();
+  }
+
+  @Test
+  void capturaCriacaoEConfirmacaoConcorrentesSaoIdempotentesESem500() throws Exception {
+    List<SessaoAutenticada> sessoes =
+        List.of(autenticar(), autenticar(), autenticar(), autenticar());
+
+    List<MvcResult> criacoesMesmaChave =
+        executarConcorrente(
+            sessoes,
+            (indice, sessao) ->
+                autenticada(
+                    post("/api/v1/capturas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                            "{\"texto\":\"Enviar proposta\","
+                                + "\"chaveIdempotencia\":\"cap-concorrente\"}"),
+                    sessao));
+    assertThat(
+            criacoesMesmaChave.stream()
+                .map(resultado -> resultado.getResponse().getStatus())
+                .sorted()
+                .toList())
+        .containsExactly(200, 200, 200, 201);
+    Set<String> idsCriados =
+        criacoesMesmaChave.stream()
+            .map(resultado -> (String) com.jayway.jsonpath.JsonPath.read(corpo(resultado), "$.id"))
+            .collect(Collectors.toSet());
+    assertThat(idsCriados).hasSize(1);
+    String capturaId = idsCriados.iterator().next();
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM capture_capturas", Integer.class))
+        .isEqualTo(1);
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM capture_itens", Integer.class))
+        .isEqualTo(1);
+
+    List<MvcResult> confirmacoesMesmaChave =
+        executarConcorrente(
+            sessoes,
+            (indice, sessao) ->
+                autenticada(
+                    post("/api/v1/capturas/{id}/confirmar", capturaId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"chaveIdempotencia\":\"conf-concorrente\"}"),
+                    sessao));
+    assertThat(
+            confirmacoesMesmaChave.stream()
+                .map(resultado -> resultado.getResponse().getStatus())
+                .sorted()
+                .toList())
+        .containsExactly(200, 200, 200, 200);
+    Set<String> referenciasCriadas =
+        confirmacoesMesmaChave.stream()
+            .map(resultado ->
+                (String)
+                    com.jayway.jsonpath.JsonPath.read(
+                        corpo(resultado), "$.itensCriados[0].referenciaId"))
+            .collect(Collectors.toSet());
+    assertThat(referenciasCriadas).hasSize(1);
+    for (MvcResult resultado : confirmacoesMesmaChave) {
+      assertThat(
+              (List<?>)
+                  com.jayway.jsonpath.JsonPath.read(
+                      resultado.getResponse().getContentAsString(), "$.itensCriados"))
+          .hasSize(1);
+    }
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM tarefas", Integer.class)).isEqualTo(1);
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM capture_confirmacoes", Integer.class))
+        .isEqualTo(1);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT status FROM capture_capturas WHERE id = ?",
+                String.class,
+                UUID.fromString(capturaId)))
+        .isEqualTo("confirmada");
+
+    MvcResult segundoRascunho =
+        mockMvc
+            .perform(
+                autenticada(
+                    post("/api/v1/capturas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                            "{\"texto\":\"Ligar para o banco\","
+                                + "\"chaveIdempotencia\":\"cap-concorrente-2\"}"),
+                    sessoes.getFirst()))
+            .andExpect(status().isCreated())
+            .andReturn();
+    String segundaCapturaId =
+        com.jayway.jsonpath.JsonPath.read(
+            segundoRascunho.getResponse().getContentAsString(), "$.id");
+
+    List<MvcResult> confirmacoesChavesDistintas =
+        executarConcorrente(
+            sessoes,
+            (indice, sessao) ->
+                autenticada(
+                    post("/api/v1/capturas/{id}/confirmar", segundaCapturaId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"chaveIdempotencia\":\"conf-distinta-" + indice + "\"}"),
+                    sessao));
+    assertThat(
+            confirmacoesChavesDistintas.stream()
+                .map(resultado -> resultado.getResponse().getStatus())
+                .sorted()
+                .toList())
+        .containsExactly(200, 409, 409, 409);
+    for (MvcResult resultado : confirmacoesChavesDistintas) {
+      if (resultado.getResponse().getStatus() == 409) {
+        assertThat(resultado.getResponse().getContentType())
+            .startsWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        assertThat(
+                (Integer)
+                    com.jayway.jsonpath.JsonPath.read(
+                        resultado.getResponse().getContentAsString(), "$.status"))
+            .isEqualTo(409);
+      }
+    }
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM tarefas", Integer.class)).isEqualTo(2);
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM capture_confirmacoes", Integer.class))
+        .isEqualTo(2);
+
+    List<MvcResult> criacoesChavesDistintas =
+        executarConcorrente(
+            sessoes,
+            (indice, sessao) ->
+                autenticada(
+                    post("/api/v1/capturas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                            "{\"texto\":\"Enviar relatório\","
+                                + "\"chaveIdempotencia\":\"cap-rascunho-"
+                                + indice
+                                + "\"}"),
+                    sessao));
+    assertThat(
+            criacoesChavesDistintas.stream()
+                .map(resultado -> resultado.getResponse().getStatus())
+                .sorted()
+                .toList())
+        .containsExactly(201, 409, 409, 409);
+    for (MvcResult resultado : criacoesChavesDistintas) {
+      if (resultado.getResponse().getStatus() == 409) {
+        assertThat(resultado.getResponse().getContentType())
+            .startsWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        assertThat(
+                (Integer)
+                    com.jayway.jsonpath.JsonPath.read(
+                        resultado.getResponse().getContentAsString(), "$.status"))
+            .isEqualTo(409);
+      }
+    }
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM capture_capturas", Integer.class))
+        .isEqualTo(3);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM capture_capturas WHERE status = 'aberta'", Integer.class))
+        .isEqualTo(1);
+  }
+
+  @Test
   void openApiPublicadoContemRotasDeTasksEFoco() throws Exception {
     mockMvc
         .perform(get("/v3/api-docs"))
@@ -526,6 +1273,62 @@ class WalkingSkeletonIntegrationTest {
         .andExpect(jsonPath("$.paths['/api/v1/hoje']").exists())
         .andExpect(jsonPath("$.paths['/api/v1/hoje/compromissos']").exists())
         .andExpect(jsonPath("$.paths['/api/v1/hoje/compromissos/{id}'].delete").exists())
+        .andExpect(jsonPath("$.paths['/api/v1/capturas'].post").exists())
+        .andExpect(jsonPath("$.paths['/api/v1/capturas/rascunho'].get").exists())
+        .andExpect(jsonPath("$.paths['/api/v1/capturas/{id}'].delete").exists())
+        .andExpect(jsonPath("$.paths['/api/v1/capturas/{id}/confirmar'].post").exists())
+        .andExpect(jsonPath("$.paths['/api/v1/capturas/{id}/itens/{itemId}'].patch").exists())
+        .andExpect(
+            jsonPath("$.paths['/api/v1/capturas/{id}/itens/{itemId}/manter-como-novo'].post")
+                .exists())
+        .andExpect(
+            jsonPath(
+                    "$.paths['/api/v1/capturas/{id}/itens/{itemId}/confirmar-interpretacao']"
+                        + ".post")
+                .exists())
+        .andExpect(
+            jsonPath(
+                    "$.paths['/api/v1/capturas'].post.responses['409'].content['application/problem+json'].schema.$ref")
+                .value("#/components/schemas/ProblemDetails"))
+        .andExpect(
+            jsonPath("$.components.schemas.RascunhoResposta.properties.captura.oneOf[0].$ref")
+                .value("#/components/schemas/CapturaResposta"))
+        .andExpect(
+            jsonPath("$.components.schemas.RascunhoResposta.properties.captura.oneOf[1].type")
+                .value("null"))
+        .andExpect(
+            jsonPath("$.components.schemas.ConfirmacaoResposta.properties.captura.oneOf[0].$ref")
+                .value("#/components/schemas/CapturaResposta"))
+        .andExpect(
+            jsonPath(
+                "$.components.schemas.ItemCapturaResposta.properties.estimativaMinutos.type",
+                org.hamcrest.Matchers.containsInAnyOrder("integer", "null")))
+        .andExpect(
+            jsonPath(
+                "$.components.schemas.ItemCapturaResposta.properties.referenciaUrl.type",
+                org.hamcrest.Matchers.containsInAnyOrder("string", "null")))
+        .andExpect(
+            jsonPath("$.components.schemas.ItemCapturaResposta.required")
+                .value(
+                    org.hamcrest.Matchers.hasItems(
+                        "id",
+                        "ordem",
+                        "trecho",
+                        "tipo",
+                        "titulo",
+                        "estimativaMinutos",
+                        "referenciaUrl",
+                        "origemAmbigua",
+                        "ambiguidadeResolvida",
+                        "forcarNovo",
+                        "status",
+                        "motivo",
+                        "erros")))
+        .andExpect(
+            jsonPath("$.components.schemas.CapturaResposta.required")
+                .value(
+                    org.hamcrest.Matchers.hasItems(
+                        "id", "textoOriginal", "status", "criadaEm", "atualizadaEm", "itens")))
         .andExpect(
             jsonPath(
                     "$.paths['/api/v1/hoje/compromissos'].post.responses['400'].content['application/problem+json'].schema.$ref")
@@ -592,6 +1395,55 @@ class WalkingSkeletonIntegrationTest {
             jsonPath(
                 "$.components.schemas.IntervaloResposta.properties.fimEm.type",
                 org.hamcrest.Matchers.containsInAnyOrder("string", "null")));
+  }
+
+  private static MockHttpServletRequestBuilder autenticada(
+      MockHttpServletRequestBuilder construtor, SessaoAutenticada sessao) {
+    return construtor
+        .session(sessao.sessao())
+        .cookie(sessao.csrf())
+        .header("X-XSRF-TOKEN", sessao.csrf().getValue());
+  }
+
+  private static String corpo(MvcResult resultado) {
+    try {
+      return resultado.getResponse().getContentAsString();
+    } catch (java.io.UnsupportedEncodingException erro) {
+      throw new IllegalStateException(erro);
+    }
+  }
+
+  private List<MvcResult> executarConcorrente(
+      List<SessaoAutenticada> sessoes,
+      BiFunction<Integer, SessaoAutenticada, MockHttpServletRequestBuilder> construtor)
+      throws Exception {
+    ExecutorService executor = Executors.newFixedThreadPool(sessoes.size());
+    CountDownLatch prontos = new CountDownLatch(sessoes.size());
+    CountDownLatch liberar = new CountDownLatch(1);
+    try {
+      List<Future<MvcResult>> futuros = new ArrayList<>();
+      for (int indice = 0; indice < sessoes.size(); indice++) {
+        final int posicao = indice;
+        final SessaoAutenticada sessao = sessoes.get(indice);
+        futuros.add(
+            executor.submit(() -> {
+              prontos.countDown();
+              if (!liberar.await(10, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Tempo esgotado aguardando início concorrente.");
+              }
+              return mockMvc.perform(construtor.apply(posicao, sessao)).andReturn();
+            }));
+      }
+      assertThat(prontos.await(10, TimeUnit.SECONDS)).isTrue();
+      liberar.countDown();
+      List<MvcResult> resultados = new ArrayList<>();
+      for (Future<MvcResult> futuro : futuros) {
+        resultados.add(futuro.get(20, TimeUnit.SECONDS));
+      }
+      return resultados;
+    } finally {
+      executor.shutdownNow();
+    }
   }
 
   private SessaoAutenticada autenticar() throws Exception {

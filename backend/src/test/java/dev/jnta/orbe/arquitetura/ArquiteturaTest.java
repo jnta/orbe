@@ -65,11 +65,41 @@ class ArquiteturaTest {
               "dev.jnta.orbe.tasks.adapter..");
 
   @ArchTest
-  static final ArchRule tasksNaoDependeDeToday =
+  static final ArchRule captureSoUsaApiPublicaDeTasks =
+      noClasses()
+          .that()
+          .resideInAPackage("dev.jnta.orbe.capture..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "dev.jnta.orbe.tasks.application..",
+              "dev.jnta.orbe.tasks.domain..",
+              "dev.jnta.orbe.tasks.adapter..");
+
+  @ArchTest
+  static final ArchRule captureNaoDependeDeToday =
+      noClasses()
+          .that()
+          .resideInAPackage("dev.jnta.orbe.capture..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("dev.jnta.orbe.today..");
+
+  @ArchTest
+  static final ArchRule tasksNaoDependeDeTodayNemDeCapture =
       noClasses()
           .that()
           .resideInAPackage("dev.jnta.orbe.tasks..")
           .should()
           .dependOnClassesThat()
-          .resideInAnyPackage("dev.jnta.orbe.today..");
+          .resideInAnyPackage("dev.jnta.orbe.today..", "dev.jnta.orbe.capture..");
+
+  @ArchTest
+  static final ArchRule todayNaoDependeDeCapture =
+      noClasses()
+          .that()
+          .resideInAPackage("dev.jnta.orbe.today..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("dev.jnta.orbe.capture..");
 }

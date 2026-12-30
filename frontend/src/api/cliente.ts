@@ -1,17 +1,22 @@
 import {
   AutenticaoApi,
+  CapturasApi,
   Configuration,
+  EditarItemCapturaRequisicaoTipoEnum,
   FocoApi,
   HojeApi,
   ResponseError,
   TarefasApi,
 } from './generated';
 import type {
+  CapturaResposta,
   CompromissoResposta,
+  ConfirmacaoResposta,
   DescobertaResposta,
   HojeResposta,
   IndicadoresResposta,
   IntervaloResposta,
+  ItemCapturaResposta,
   ProblemDetails,
   ProximaTarefaResposta,
   ProximoCompromissoResposta,
@@ -21,12 +26,17 @@ import type {
   TarefaResposta,
 } from './generated';
 import type {
+  Captura,
   Compromisso,
+  ConfirmacaoCaptura,
   CriarCompromissoEntrada,
   Descoberta,
+  EditarItemCapturaEntrada,
   HojeLeitura,
   IndicadoresHoje,
   Intervalo,
+  ItemCaptura,
+  ItemCriado,
   ProximaTarefa,
   ProximoCompromisso,
   RegistroDescoberta,
@@ -34,10 +44,12 @@ import type {
   SessaoFoco,
   SessaoHistorico,
   SessaoUsuario,
+  StatusItemCaptura,
   StatusSessao,
   StatusTarefa,
   Tarefa,
   TipoIntervalo,
+  TipoItemCaptura,
 } from './modelos';
 
 /** Erro normalizado da API: status HTTP e detalhe vindo de Problem Details. */
@@ -92,6 +104,7 @@ const apiAutenticacao = new AutenticaoApi(configuracao);
 const apiTarefas = new TarefasApi(configuracao);
 const apiFoco = new FocoApi(configuracao);
 const apiHoje = new HojeApi(configuracao);
+const apiCapturas = new CapturasApi(configuracao);
 
 async function comoErroDaApi(erro: unknown): Promise<ErroDaApi> {
   if (erro instanceof ErroDaApi) return erro;
@@ -407,5 +420,161 @@ export function criarCompromisso(entrada: CriarCompromissoEntrada): Promise<Comp
 export async function removerCompromisso(id: string): Promise<void> {
   await executar(async () => {
     await apiHoje.removerCompromisso({ id });
+  });
+}
+
+function tipoItemCapturaDe(valor: string | null | undefined): TipoItemCaptura {
+  if (valor === 'tarefa' || valor === 'estudo') return valor;
+  throw new Error('Resposta da API com tipo de item de captura inválido.');
+}
+
+function statusItemCapturaDe(valor: string | null | undefined): StatusItemCaptura {
+  if (
+    valor === 'pronto' ||
+    valor === 'pendente_duplicata' ||
+    valor === 'pendente_revisao' ||
+    valor === 'pendente_estudo' ||
+    valor === 'invalido'
+  ) {
+    return valor;
+  }
+  throw new Error('Resposta da API com status de item de captura inválido.');
+}
+
+function mapearItemCaptura(resposta: ItemCapturaResposta): ItemCaptura {
+  return {
+    id: exigirTexto(resposta.id, 'captura.item.id'),
+    ordem: exigirNumero(resposta.ordem, 'captura.item.ordem'),
+    trecho: exigirTexto(resposta.trecho, 'captura.item.trecho'),
+    tipo: tipoItemCapturaDe(resposta.tipo),
+    titulo: exigirTexto(resposta.titulo, 'captura.item.titulo'),
+    estimativaMinutos: resposta.estimativaMinutos ?? null,
+    referenciaUrl: resposta.referenciaUrl ?? null,
+    origemAmbigua: resposta.origemAmbigua === true,
+    ambiguidadeResolvida: resposta.ambiguidadeResolvida === true,
+    forcarNovo: resposta.forcarNovo === true,
+    status: statusItemCapturaDe(resposta.status),
+    motivo: exigirTexto(resposta.motivo, 'captura.item.motivo'),
+    erros: resposta.erros.map((erro) => ({
+      campo: exigirTexto(erro.campo, 'captura.item.erro.campo'),
+      mensagem: exigirTexto(erro.mensagem, 'captura.item.erro.mensagem'),
+    })),
+  };
+}
+
+function mapearCaptura(resposta: CapturaResposta): Captura {
+  const status = resposta.status;
+  if (status !== 'aberta' && status !== 'confirmada') {
+    throw new Error('Resposta da API com status de captura inválido.');
+  }
+  return {
+    id: exigirTexto(resposta.id, 'captura.id'),
+    textoOriginal: exigirTexto(resposta.textoOriginal, 'captura.textoOriginal'),
+    status,
+    criadaEm: exigirData(resposta.criadaEm, 'captura.criadaEm'),
+    atualizadaEm: exigirData(resposta.atualizadaEm, 'captura.atualizadaEm'),
+    itens: resposta.itens.map(mapearItemCaptura),
+  };
+}
+
+function mapearConfirmacao(resposta: ConfirmacaoResposta): ConfirmacaoCaptura {
+  const itensCriados: ItemCriado[] = resposta.itensCriados.map((criado) => ({
+    tipo: tipoItemCapturaDe(criado.tipo),
+    titulo: exigirTexto(criado.titulo, 'captura.criado.titulo'),
+    referenciaId: exigirTexto(criado.referenciaId, 'captura.criado.referenciaId'),
+  }));
+  return {
+    capturaId: exigirTexto(resposta.capturaId, 'captura.confirmacao.capturaId'),
+    chaveIdempotencia: exigirTexto(
+      resposta.chaveIdempotencia,
+      'captura.confirmacao.chaveIdempotencia',
+    ),
+    itensCriados,
+    captura: resposta.captura === null ? null : mapearCaptura(resposta.captura),
+  };
+}
+
+export function obterRascunhoCaptura(): Promise<Captura | null> {
+  return executar(async () => {
+    const resposta = await apiCapturas.lerRascunhoCaptura();
+    return resposta.captura === null ? null : mapearCaptura(resposta.captura);
+  });
+}
+
+export function criarCaptura(texto: string, chaveIdempotencia: string): Promise<Captura> {
+  return executar(async () => {
+    const resposta = await apiCapturas.criarCaptura({
+      criarCapturaRequisicao: { texto, chaveIdempotencia },
+    });
+    return mapearCaptura(resposta);
+  });
+}
+
+export function editarItemCaptura(
+  capturaId: string,
+  itemId: string,
+  entrada: EditarItemCapturaEntrada,
+): Promise<Captura> {
+  return executar(async () => {
+    const resposta = await apiCapturas.editarItemCaptura({
+      id: capturaId,
+      itemId,
+      editarItemCapturaRequisicao: {
+        titulo: entrada.titulo,
+        tipo:
+          entrada.tipo === 'estudo'
+            ? EditarItemCapturaRequisicaoTipoEnum.estudo
+            : EditarItemCapturaRequisicaoTipoEnum.tarefa,
+        estimativaMinutos: entrada.estimativaMinutos,
+        referenciaUrl: entrada.referenciaUrl,
+      },
+    });
+    return mapearCaptura(resposta);
+  });
+}
+
+export function manterItemCapturaComoNovo(capturaId: string, itemId: string): Promise<Captura> {
+  return executar(async () => {
+    const resposta = await apiCapturas.manterItemCapturaComoNovo({ id: capturaId, itemId });
+    return mapearCaptura(resposta);
+  });
+}
+
+export function confirmarInterpretacaoItemCaptura(
+  capturaId: string,
+  itemId: string,
+): Promise<Captura> {
+  return executar(async () => {
+    const resposta = await apiCapturas.confirmarInterpretacaoItemCaptura({
+      id: capturaId,
+      itemId,
+    });
+    return mapearCaptura(resposta);
+  });
+}
+
+export function descartarItemCaptura(capturaId: string, itemId: string): Promise<Captura> {
+  return executar(async () => {
+    const resposta = await apiCapturas.descartarItemCaptura({ id: capturaId, itemId });
+    return mapearCaptura(resposta);
+  });
+}
+
+export function confirmarCaptura(
+  capturaId: string,
+  chaveIdempotencia: string,
+): Promise<ConfirmacaoCaptura> {
+  return executar(async () => {
+    const resposta = await apiCapturas.confirmarCaptura({
+      id: capturaId,
+      confirmarCapturaRequisicao: { chaveIdempotencia },
+    });
+    return mapearConfirmacao(resposta);
+  });
+}
+
+export async function descartarCaptura(capturaId: string): Promise<void> {
+  await executar(async () => {
+    await apiCapturas.descartarCaptura({ id: capturaId });
   });
 }

@@ -3,6 +3,7 @@ import {
   listarHistorico,
   listarTarefas,
   obterHoje,
+  obterRascunhoCaptura,
   obterSessaoAtiva,
   obterSessaoUsuario,
 } from '../api/cliente';
@@ -13,6 +14,7 @@ export const chaves = {
   focoAtivo: ['foco', 'ativa'] as const,
   focoHistorico: ['foco', 'historico'] as const,
   hoje: ['hoje'] as const,
+  capturaRascunho: ['captura', 'rascunho'] as const,
 };
 
 export const opcoesSessao = queryOptions({
@@ -45,4 +47,10 @@ export const opcoesHoje = queryOptions({
   queryFn: obterHoje,
   retry: false,
   placeholderData: keepPreviousData,
+});
+
+export const opcoesRascunhoCaptura = queryOptions({
+  queryKey: chaves.capturaRascunho,
+  queryFn: obterRascunhoCaptura,
+  retry: false,
 });
