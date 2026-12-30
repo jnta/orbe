@@ -120,8 +120,7 @@ export interface CriarCompromissoEntrada {
 
 export type TipoItemCaptura = 'tarefa' | 'estudo';
 
-export type StatusItemCaptura =
-  'pronto' | 'pendente_duplicata' | 'pendente_revisao' | 'pendente_estudo' | 'invalido';
+export type StatusItemCaptura = 'pronto' | 'pendente_duplicata' | 'pendente_revisao' | 'invalido';
 
 interface ErroDeItemCaptura {
   campo: string;
@@ -171,4 +170,71 @@ export interface EditarItemCapturaEntrada {
   tipo: TipoItemCaptura;
   estimativaMinutos: number | null;
   referenciaUrl: string | null;
+}
+
+export type StatusItemEstudo = 'na_fila' | 'em_foco' | 'concluido';
+export type DecisaoConclusao = 'nao_informar' | 'concluir' | 'continua';
+export type DificuldadeEstudo = 'tranquila' | 'alguma_dificuldade' | 'dificil';
+
+export interface SessaoEstudo {
+  sessaoFocoId: string;
+  iniciadaEm: string;
+  encerradaEm: string;
+  duracaoTrabalhadaMs: number;
+  decisaoConclusao: DecisaoConclusao;
+  dificuldade: DificuldadeEstudo | null;
+}
+
+export interface ItemEstudo {
+  id: string;
+  tarefaId: string;
+  titulo: string;
+  estimativaMinutos: number | null;
+  referenciaUrl: string | null;
+  posicao: number;
+  status: StatusItemEstudo;
+  proximaRevisao: string | null;
+  criadoEm: string;
+  atualizadoEm: string;
+  versao: number;
+  totalSessoes: number;
+  totalDuracaoMs: number;
+  sessoes: SessaoEstudo[];
+}
+
+export interface ResumoEstudo {
+  totalSessoes: number;
+  totalDuracaoMs: number;
+}
+
+export interface EstudosLeitura {
+  itens: ItemEstudo[];
+  resumo: ResumoEstudo;
+}
+
+export interface SessaoEstudoEmAndamento {
+  itemId: string;
+  itemTitulo: string;
+  sessaoFocoId: string;
+  statusSessao: 'ativa' | 'pausada';
+  iniciadaEm: string;
+  duracaoTrabalhadaMs: number;
+}
+
+export interface SessaoEstudoEncerrada {
+  item: ItemEstudo;
+  sessao: SessaoEstudo;
+}
+
+export interface CriarEstudoEntrada {
+  titulo: string;
+  estimativaMinutos: number | null;
+  referenciaUrl: string | null;
+  proximaRevisao: string | null;
+}
+
+export interface EncerrarSessaoEstudoEntrada {
+  decisaoConclusao: DecisaoConclusao;
+  dificuldade: DificuldadeEstudo | null;
+  proximaRevisao: string | null;
 }

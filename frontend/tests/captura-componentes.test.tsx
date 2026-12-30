@@ -117,9 +117,7 @@ function capturaDeTresItens() {
       titulo: 'Estudar estatística',
       trecho: 'Estudar 40 min de estatística',
       estimativaMinutos: 40,
-      status: 'pendente_estudo',
-      motivo:
-        'Estudos entram no próximo recorte. Edite ou descarte este item; tarefas prontas podem ser confirmadas.',
+      status: 'pronto',
     }),
     item({
       id: 'item-dup',
@@ -165,16 +163,13 @@ describe('Diálogo de captura', () => {
     expect(await within(dialogo).findByRole('heading', { name: 'Revisar itens' })).toBeTruthy();
     expect(within(dialogo).getByText('texto original da captura')).toBeTruthy();
     expect(within(dialogo).getByText('Rascunho recuperado.')).toBeTruthy();
-    expect(within(dialogo).getAllByText('Pendente · estudos no próximo recorte').length).toBe(1);
+    expect(within(dialogo).getAllByText('Pronto para confirmar').length).toBe(2);
     expect(within(dialogo).getByText('Pendente · possível duplicata')).toBeTruthy();
-    expect(within(dialogo).getByText('Pronto para confirmar')).toBeTruthy();
-    expect(within(dialogo).getByText(/Estudos entram no próximo recorte/)).toBeTruthy();
     expect(within(dialogo).getByRole('button', { name: /Manter como novo/ })).toBeTruthy();
-    expect(within(dialogo).getByText(/2 itens pendentes não bloqueiam os prontos/)).toBeTruthy();
-    expect(within(dialogo).getByRole('button', { name: 'Confirmar 1 item pronto' })).toHaveProperty(
-      'disabled',
-      false,
-    );
+    expect(within(dialogo).getByText(/1 item pendente não bloqueia os prontos/)).toBeTruthy();
+    expect(
+      within(dialogo).getByRole('button', { name: 'Confirmar 2 itens prontos' }),
+    ).toHaveProperty('disabled', false);
 
     const inputTitulo = within(dialogo).getByLabelText('Título do item 3');
     await user.clear(inputTitulo);
@@ -196,26 +191,29 @@ describe('Diálogo de captura', () => {
     expect(inputTitulo.getAttribute('aria-describedby')).toBe(
       'captura-item-item-pronto-erro-titulo',
     );
-    const botao = within(dialogo).getByRole('button', { name: 'Nenhum item pronto' });
-    expect(botao).toHaveProperty('disabled', true);
-    expect(within(dialogo).getByText(/Nenhum item pronto para confirmar/)).toBeTruthy();
+    const botao = within(dialogo).getByRole('button', { name: 'Confirmar 1 item pronto' });
+    expect(botao).toHaveProperty('disabled', false);
+    expect(within(dialogo).getByText(/2 itens pendentes não bloqueiam os prontos/)).toBeTruthy();
     expect(cliente.getQueryData(chaves.capturaRascunho)).toBeTruthy();
   });
 
   it('confirma apenas prontos, anuncia resultado e permite revisar pendentes', async () => {
     const user = userEvent.setup();
     const inicial = capturaDeTresItens();
-    const restante = captura(inicial.itens.slice(0, 2));
+    const restante = captura([inicial.itens[1]!]);
     api.confirmarCaptura.mockResolvedValue({
       capturaId: 'cap-1',
       chaveIdempotencia: 'conf-1',
-      itensCriados: [{ tipo: 'tarefa', titulo: 'Enviar proposta', referenciaId: 'tarefa-1' }],
+      itensCriados: [
+        { tipo: 'estudo', titulo: 'Estudar estatística', referenciaId: 'estudo-1' },
+        { tipo: 'tarefa', titulo: 'Enviar proposta', referenciaId: 'tarefa-1' },
+      ],
       captura: restante,
     });
     const { cliente } = montar(inicial);
     await screen.findByRole('heading', { name: 'Revisar itens' });
 
-    await user.click(screen.getByRole('button', { name: 'Confirmar 1 item pronto' }));
+    await user.click(screen.getByRole('button', { name: 'Confirmar 2 itens prontos' }));
 
     await waitFor(() => {
       expect(api.confirmarCaptura).toHaveBeenCalledWith('cap-1', expect.any(String));
@@ -223,10 +221,11 @@ describe('Diálogo de captura', () => {
     const dialogo = screen.getByRole('dialog');
     expect(await within(dialogo).findByRole('heading', { name: 'Itens confirmados' })).toBeTruthy();
     expect(
-      within(dialogo).getByText('1 item criado.', { selector: '.resultado-captura__linha' }),
+      within(dialogo).getByText('2 itens criados.', { selector: '.resultado-captura__linha' }),
     ).toBeTruthy();
+    expect(within(dialogo).getByText('Estudar estatística')).toBeTruthy();
     expect(within(dialogo).getByText('Enviar proposta')).toBeTruthy();
-    expect(within(dialogo).getByText(/2 itens pendentes continuam no rascunho/)).toBeTruthy();
+    expect(within(dialogo).getByText(/1 item pendente continua no rascunho/)).toBeTruthy();
     expect(within(dialogo).getByText('texto original da captura')).toBeTruthy();
     expect(cliente.getQueryData(chaves.capturaRascunho)).toEqual(restante);
 
@@ -235,7 +234,7 @@ describe('Diálogo de captura', () => {
 
     await user.click(within(dialogo).getByRole('button', { name: 'Revisar pendentes' }));
     expect(within(dialogo).getByRole('heading', { name: 'Revisar itens' })).toBeTruthy();
-    expect(within(dialogo).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(dialogo).getAllByRole('listitem')).toHaveLength(1);
     expect(within(dialogo).getByText('texto original da captura')).toBeTruthy();
   });
 

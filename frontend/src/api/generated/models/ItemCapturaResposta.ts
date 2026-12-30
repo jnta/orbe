@@ -2,7 +2,7 @@
 /* eslint-disable */
 /**
  * Orbe API
- * Contrato público do Orbe (Tasks/Focus, Hoje e Captura textual). Sessão em cookie HttpOnly; mutações exigem token CSRF no cabeçalho X-XSRF-TOKEN.
+ * Contrato público do Orbe (Tasks/Focus, Hoje, Captura textual e Estudos). Sessão em cookie HttpOnly; mutações exigem token CSRF no cabeçalho X-XSRF-TOKEN.
  *
  * The version of the OpenAPI document: v1
  * 
@@ -68,7 +68,7 @@ export interface ItemCapturaResposta {
      */
     forcarNovo: boolean;
     /**
-     * Status calculado: pronto, pendente_duplicata, pendente_revisao, pendente_estudo ou invalido.
+     * Status calculado: pronto, pendente_duplicata, pendente_revisao ou invalido.
      */
     status: ItemCapturaRespostaStatusEnum;
     /**
@@ -97,7 +97,6 @@ export enum ItemCapturaRespostaStatusEnum {
     pronto = 'pronto',
     pendente_duplicata = 'pendente_duplicata',
     pendente_revisao = 'pendente_revisao',
-    pendente_estudo = 'pendente_estudo',
     invalido = 'invalido'
 }
 

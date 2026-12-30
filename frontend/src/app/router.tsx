@@ -1,5 +1,6 @@
 import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
 import { LoginPage } from '../modules/auth/LoginPage';
+import { StudyPage } from '../modules/study/StudyPage';
 import { TasksPage } from '../modules/tasks/TasksPage';
 import { TodayPage } from '../modules/today/TodayPage';
 import { GuardaDeSessao } from './GuardaDeSessao';
@@ -28,7 +29,13 @@ const rotaTasks = createRoute({
   component: TasksPage,
 });
 
-const arvoreDeRotas = rotaRaiz.addChildren([rotaHoje, rotaLogin, rotaTasks]);
+const rotaEstudos = createRoute({
+  getParentRoute: () => rotaRaiz,
+  path: '/estudos',
+  component: StudyPage,
+});
+
+const arvoreDeRotas = rotaRaiz.addChildren([rotaHoje, rotaLogin, rotaTasks, rotaEstudos]);
 
 export const router = createRouter({
   routeTree: arvoreDeRotas,

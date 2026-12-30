@@ -17,7 +17,6 @@ describe('lógica de exibição da captura', () => {
     expect(rotuloStatus('pronto')).toBe('Pronto para confirmar');
     expect(rotuloStatus('pendente_duplicata')).toBe('Pendente · possível duplicata');
     expect(rotuloStatus('pendente_revisao')).toBe('Pendente · revisar interpretação');
-    expect(rotuloStatus('pendente_estudo')).toBe('Pendente · estudos no próximo recorte');
     expect(rotuloStatus('invalido')).toBe('Inválido');
     expect(rotuloTipo('tarefa')).toBe('Tarefa');
     expect(rotuloTipo('estudo')).toBe('Estudo');
@@ -26,17 +25,17 @@ describe('lógica de exibição da captura', () => {
     expect(classeBadgeStatus('pendente_duplicata')).toBe('orbe-badge--atencao');
   });
 
-  it('conta prontos e pendentes considerando que estudo ainda não confirma', () => {
+  it('conta prontos e pendentes incluindo estudos confirmáveis', () => {
     const itens = [
       { tipo: 'tarefa' as const, status: 'pronto' as const },
       { tipo: 'tarefa' as const, status: 'pendente_duplicata' as const },
-      { tipo: 'estudo' as const, status: 'pendente_estudo' as const },
       { tipo: 'estudo' as const, status: 'pronto' as const },
+      { tipo: 'estudo' as const, status: 'pendente_revisao' as const },
     ];
 
-    expect(contarProntos(itens)).toBe(1);
-    expect(contarPendentesDeItens(itens)).toBe(3);
-    expect(badgeDoRascunho({ itens })).toBe('3 pendentes');
+    expect(contarProntos(itens)).toBe(2);
+    expect(contarPendentesDeItens(itens)).toBe(2);
+    expect(badgeDoRascunho({ itens })).toBe('2 pendentes');
     expect(badgeDoRascunho({ itens: [itens[0]!] })).toBe('Rascunho');
     expect(badgeDoRascunho({ itens: [itens[1]!] })).toBe('1 pendente');
     expect(badgeDoRascunho(null)).toBe('');
