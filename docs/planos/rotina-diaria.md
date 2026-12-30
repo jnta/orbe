@@ -1,6 +1,6 @@
 # Plano UX/UI — Rotina diária (Hoje real, Captura textual e Estudos)
 
-- **Status:** plano/protótipo aprovados e mergeados (`35dc887`); Hoje real (#7) em [hoje-real.md](hoje-real.md) e Captura textual global (#8) em [captura-textual.md](captura-textual.md) entregues e em `main` (em homologação); Estudos (#9) implementado na branch `feat/estudos` seguindo a modelagem aprovada em 30/12/2026 e o polimento de frontend #15 — ver [estudos.md](estudos.md)
+- **Status:** Rotina diária completa em `main` (em homologação): Hoje real (#7, [hoje-real.md](hoje-real.md)), Captura textual global (#8, [captura-textual.md](captura-textual.md)), Estudos (#9, [estudos.md](estudos.md)) e polimento de frontend (#15, [polimento-frontend.md](polimento-frontend.md))
 - **Data:** 29/12/2026
 - **Base:** `origin/main` em `b271a1c` (branch `docs/rotina-diaria-ux`)
 - **Issues cobertas:** [#7 Hoje real](https://github.com/jnta/orbe/issues/7), [#8 Captura textual global](https://github.com/jnta/orbe/issues/8), [#9 Estudos/mesa de estudos](https://github.com/jnta/orbe/issues/9)
