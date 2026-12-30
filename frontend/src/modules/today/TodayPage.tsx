@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { criarCompromisso, iniciarFoco, removerCompromisso } from '../../api/cliente';
 import type {
   Compromisso,
@@ -13,18 +12,21 @@ import type {
 import { chaves, opcoesFocoAtivo, opcoesHoje } from '../../app/consultas';
 import { mensagemDeErro } from '../../app/foco/duracao';
 import { TempoDaSessao } from '../../app/foco/TempoDaSessao';
+import { useTituloPagina } from '../../app/titulo';
 import {
   Alerta,
+  BlocoErro,
   Botao,
+  BotaoLink,
+  EstadoCarregando,
   EstadoVazio,
-  IconeAlerta,
-  IconeAtualizar,
   IconeCirculo,
   IconeInfo,
   IconeMais,
   IconePausa,
   IconePlay,
   IconeRelogio,
+  RegiaoViva,
   Selo,
 } from '../../design-system/componentes';
 import {
@@ -37,50 +39,45 @@ import { formatarDataLocalLonga, formatarHoraInstant } from './formato';
 
 function EsqueletoHoje() {
   return (
-    <div className="bloco-carregando">
-      <p role="status" className="section-hint">
-        Carregando Hoje…
-      </p>
-      <div aria-hidden="true" className="bloco-carregando">
-        <div className="hoje-prioridade">
-          <div className="orbe-card">
-            <div className="esqueleto esqueleto--linha esqueleto--curta" />
-            <div className="esqueleto esqueleto--titulo" />
-            <div className="esqueleto esqueleto--linha" />
-          </div>
-          <div className="orbe-card">
-            <div className="esqueleto esqueleto--linha esqueleto--curta" />
-            <div className="esqueleto esqueleto--titulo" />
-            <div className="esqueleto esqueleto--linha" />
-          </div>
+    <EstadoCarregando texto="Carregando Hoje…" className="bloco-carregando--hoje">
+      <div className="hoje-prioridade">
+        <div className="orbe-card">
+          <div className="esqueleto esqueleto--linha esqueleto--curta" />
+          <div className="esqueleto esqueleto--titulo" />
+          <div className="esqueleto esqueleto--linha" />
         </div>
-        <div className="indicadores">
-          <div className="indicador">
-            <div className="esqueleto esqueleto--linha esqueleto--curta" />
-            <div className="esqueleto esqueleto--titulo" />
-            <div className="esqueleto esqueleto--linha" />
-          </div>
-          <div className="indicador">
-            <div className="esqueleto esqueleto--linha esqueleto--curta" />
-            <div className="esqueleto esqueleto--titulo" />
-            <div className="esqueleto esqueleto--linha" />
-          </div>
-          <div className="indicador">
-            <div className="esqueleto esqueleto--linha esqueleto--curta" />
-            <div className="esqueleto esqueleto--titulo" />
-            <div className="esqueleto esqueleto--linha" />
-          </div>
-        </div>
-        <div className="hoje-conteudo">
-          <div className="orbe-card">
-            <div className="esqueleto esqueleto--bloco" />
-          </div>
-          <div className="orbe-card">
-            <div className="esqueleto esqueleto--bloco" />
-          </div>
+        <div className="orbe-card">
+          <div className="esqueleto esqueleto--linha esqueleto--curta" />
+          <div className="esqueleto esqueleto--titulo" />
+          <div className="esqueleto esqueleto--linha" />
         </div>
       </div>
-    </div>
+      <div className="indicadores">
+        <div className="orbe-card indicador">
+          <div className="esqueleto esqueleto--linha esqueleto--curta" />
+          <div className="esqueleto esqueleto--titulo" />
+          <div className="esqueleto esqueleto--linha" />
+        </div>
+        <div className="orbe-card indicador">
+          <div className="esqueleto esqueleto--linha esqueleto--curta" />
+          <div className="esqueleto esqueleto--titulo" />
+          <div className="esqueleto esqueleto--linha" />
+        </div>
+        <div className="orbe-card indicador">
+          <div className="esqueleto esqueleto--linha esqueleto--curta" />
+          <div className="esqueleto esqueleto--titulo" />
+          <div className="esqueleto esqueleto--linha" />
+        </div>
+      </div>
+      <div className="hoje-conteudo">
+        <div className="orbe-card">
+          <div className="esqueleto esqueleto--bloco" />
+        </div>
+        <div className="orbe-card">
+          <div className="esqueleto esqueleto--bloco" />
+        </div>
+      </div>
+    </EstadoCarregando>
   );
 }
 
@@ -138,7 +135,9 @@ function CartaoProximoCompromisso({
         <h2 id="titulo-proximo-compromisso" className="section-title">
           Próximo compromisso
         </h2>
-        <Selo icone={<IconeRelogio />}>{proximo.emAndamento ? 'Em andamento' : 'Próximo'}</Selo>
+        <Selo icone={<IconeRelogio tamanho="sm" />}>
+          {proximo.emAndamento ? 'Em andamento' : 'Próximo'}
+        </Selo>
       </div>
       <p className="compromisso-proximo__hora">{intervalo}</p>
       <p className="compromisso-proximo__titulo">{compromisso.titulo}</p>
@@ -163,38 +162,33 @@ function CartaoFocoAtual({ sessao, carregando, erro, aoTentarNovamente }: Cartao
         Foco em andamento
       </h2>
       {carregando ? (
-        <p role="status" className="section-hint">
-          Carregando foco…
-        </p>
+        <EstadoCarregando texto="Carregando foco…" />
       ) : erro ? (
-        <div className="estado-erro-cartao">
-          <Alerta>Não foi possível carregar o foco em andamento.</Alerta>
-          <Botao variante="secundario" onClick={aoTentarNovamente}>
-            <IconeAtualizar />
-            Tentar novamente
-          </Botao>
-        </div>
+        <BlocoErro
+          className="bloco-erro--compacto"
+          titulo="Não foi possível carregar o foco em andamento."
+          descricao="Tente novamente para atualizar o foco."
+          aoTentarNovamente={aoTentarNovamente}
+        />
       ) : sessao === null ? (
         <EstadoVazio
           descricao="Nenhuma sessão ativa ou pausada."
-          acao={
-            <Link to="/tasks" className="orbe-button orbe-button--secundario">
-              Abrir Tasks
-            </Link>
-          }
+          acao={<BotaoLink to="/tasks">Abrir Tasks</BotaoLink>}
         />
       ) : (
         <>
-          <Selo icone={sessao.status === 'ativa' ? <IconePlay /> : <IconePausa />}>
+          <Selo
+            icone={
+              sessao.status === 'ativa' ? <IconePlay tamanho="sm" /> : <IconePausa tamanho="sm" />
+            }
+          >
             {sessao.status === 'ativa' ? 'Em foco' : 'Pausada'}
           </Selo>
           <p className="foco-atual__titulo">{sessao.tarefaTitulo}</p>
           <TempoDaSessao sessao={sessao} className="foco-atual__timer" />
           <p className="section-hint">O relógio continua ao trocar de rota.</p>
           <div className="foco-atual__acoes">
-            <Link to="/tasks" className="orbe-button orbe-button--secundario">
-              Abrir Tasks
-            </Link>
+            <BotaoLink to="/tasks">Abrir Tasks</BotaoLink>
           </div>
         </>
       )}
@@ -223,11 +217,7 @@ function CartaoProximaTarefa({
         </h2>
         <EstadoVazio
           descricao="Nenhuma tarefa aberta."
-          acao={
-            <Link to="/tasks" className="orbe-button orbe-button--secundario">
-              Abrir Tasks
-            </Link>
-          }
+          acao={<BotaoLink to="/tasks">Abrir Tasks</BotaoLink>}
         />
       </section>
     );
@@ -240,7 +230,7 @@ function CartaoProximaTarefa({
         <h2 id="titulo-proxima-tarefa" className="section-title">
           Próxima tarefa
         </h2>
-        <Selo icone={<IconeCirculo />}>Aberta</Selo>
+        <Selo icone={<IconeCirculo tamanho="sm" />}>Aberta</Selo>
       </div>
       <p className="tarefa-proxima__titulo">{tarefa.titulo}</p>
       {mesmoFoco ? (
@@ -250,9 +240,7 @@ function CartaoProximaTarefa({
             ).
           </p>
           <div className="acoes-linha">
-            <Link to="/tasks" className="orbe-button orbe-button--secundario">
-              Abrir Tasks
-            </Link>
+            <BotaoLink to="/tasks">Abrir Tasks</BotaoLink>
           </div>
         </>
       ) : sessaoAtiva !== null ? (
@@ -261,9 +249,7 @@ function CartaoProximaTarefa({
             Há um foco em andamento. Encerre ou continue em Tasks antes de iniciar outro.
           </p>
           <div className="acoes-linha">
-            <Link to="/tasks" className="orbe-button orbe-button--secundario">
-              Abrir Tasks
-            </Link>
+            <BotaoLink to="/tasks">Abrir Tasks</BotaoLink>
           </div>
         </>
       ) : (
@@ -273,9 +259,7 @@ function CartaoProximaTarefa({
               <IconePlay />
               {iniciando ? 'Iniciando…' : 'Iniciar foco'}
             </Botao>
-            <Link to="/tasks" className="orbe-button orbe-button--secundario">
-              Abrir Tasks
-            </Link>
+            <BotaoLink to="/tasks">Abrir Tasks</BotaoLink>
           </div>
           <p className="section-hint">Prioridade: tarefa aberta mais antiga.</p>
         </>
@@ -285,6 +269,7 @@ function CartaoProximaTarefa({
 }
 
 export function TodayPage() {
+  useTituloPagina('Hoje');
   const cliente = useQueryClient();
   const hoje = useQuery(opcoesHoje);
   const foco = useQuery(opcoesFocoAtivo);
@@ -292,6 +277,7 @@ export function TodayPage() {
   const [erroAcao, setErroAcao] = useState<string | null>(null);
   const [ultimoRemovido, setUltimoRemovido] = useState<Compromisso | null>(null);
   const agendaTituloRef = useRef<HTMLHeadingElement>(null);
+  const toastRef = useRef<HTMLDivElement>(null);
 
   const criar = useMutation({ mutationFn: criarCompromisso });
   const remover = useMutation({
@@ -299,7 +285,7 @@ export function TodayPage() {
     onSuccess: async (_resultado, compromisso) => {
       setErroAcao(null);
       setUltimoRemovido(compromisso);
-      setAnuncio(`Compromisso “${compromisso.titulo}” removido.`);
+      setAnuncio(`Compromisso “${compromisso.titulo}” removido. Desfazer disponível.`);
       await cliente.invalidateQueries({ queryKey: chaves.hoje });
       agendaTituloRef.current?.focus();
     },
@@ -342,7 +328,13 @@ export function TodayPage() {
 
   useEffect(() => {
     if (ultimoRemovido === null) return undefined;
-    const id = window.setTimeout(() => setUltimoRemovido(null), 8_000);
+    const id = window.setTimeout(() => {
+      const focoNoToast = toastRef.current?.contains(document.activeElement) ?? false;
+      setUltimoRemovido(null);
+      if (focoNoToast) {
+        window.setTimeout(() => agendaTituloRef.current?.focus(), 0);
+      }
+    }, 8_000);
     return () => window.clearTimeout(id);
   }, [ultimoRemovido]);
 
@@ -373,40 +365,31 @@ export function TodayPage() {
       <header className="page__header">
         {dados !== undefined ? (
           <p className="eyebrow">{formatarDataLocalLonga(dados.dia)}</p>
-        ) : (
+        ) : hoje.isPending ? (
           <div className="esqueleto esqueleto--data" aria-hidden="true" />
+        ) : (
+          <p className="eyebrow">Hoje</p>
         )}
-        <h1 className="page-title">Hoje</h1>
+        <h1 className="page-title" tabIndex={-1}>
+          Hoje
+        </h1>
         <p className="page__subtitle">O que merece sua atenção hoje.</p>
       </header>
 
-      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        {anuncio}
-      </div>
+      <RegiaoViva mensagem={anuncio} />
 
       {erroAcao !== null ? <Alerta>{erroAcao}</Alerta> : null}
 
       {hoje.isError ? (
-        <div className="orbe-card bloco-erro">
-          <p role="alert" className="section-title bloco-erro__titulo">
-            <IconeAlerta />
-            Não foi possível atualizar Hoje.
-          </p>
-          {dados !== undefined ? (
-            <p className="section-hint">
-              Última leitura às {formatarHoraInstant(dados.geradoEm)}; os dados podem estar
-              desatualizados. Se houver foco em andamento, o relógio continua no chip lateral.
-            </p>
-          ) : (
-            <p className="section-hint">Verifique a conexão e tente novamente.</p>
-          )}
-          <div className="bloco-erro__acoes">
-            <Botao variante="secundario" onClick={() => void hoje.refetch()}>
-              <IconeAtualizar />
-              Tentar novamente
-            </Botao>
-          </div>
-        </div>
+        <BlocoErro
+          titulo="Não foi possível atualizar Hoje."
+          descricao={
+            dados !== undefined
+              ? `Última leitura às ${formatarHoraInstant(dados.geradoEm)}; os dados podem estar desatualizados. Se houver foco em andamento, o relógio continua no chip lateral.`
+              : 'Verifique a conexão e tente novamente.'
+          }
+          aoTentarNovamente={() => void hoje.refetch()}
+        />
       ) : null}
 
       {hoje.isPending && dados === undefined ? <EsqueletoHoje /> : null}
@@ -458,6 +441,20 @@ export function TodayPage() {
                   {dados.compromissos.length === 1 ? 'compromisso' : 'compromissos'}
                 </span>
               </div>
+              {ultimoRemovido !== null ? (
+                <div className="today-toast" ref={toastRef}>
+                  <span className="today-toast__texto">
+                    Compromisso “{ultimoRemovido.titulo}” removido.
+                  </span>
+                  <Botao
+                    variante="secundario"
+                    onClick={aoDesfazerRemocao}
+                    disabled={desfazer.isPending}
+                  >
+                    {desfazer.isPending ? 'Restaurando…' : 'Desfazer'}
+                  </Botao>
+                </div>
+              ) : null}
               <ListaCompromissos
                 compromissos={dados.compromissos}
                 aoRemover={(compromisso) => remover.mutate(compromisso)}
@@ -474,17 +471,6 @@ export function TodayPage() {
             />
           </div>
         </>
-      ) : null}
-
-      {ultimoRemovido !== null ? (
-        <div className="today-toast">
-          <span className="today-toast__texto">
-            Compromisso “{ultimoRemovido.titulo}” removido.
-          </span>
-          <Botao variante="secundario" onClick={aoDesfazerRemocao} disabled={desfazer.isPending}>
-            {desfazer.isPending ? 'Restaurando…' : 'Desfazer'}
-          </Botao>
-        </div>
       ) : null}
     </div>
   );

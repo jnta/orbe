@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Navigate, Outlet, useRouterState } from '@tanstack/react-router';
-import { Alerta, Botao, MarcaOrbe } from '../design-system/componentes';
+import { BlocoErro, EstadoCarregando, MarcaOrbe } from '../design-system/componentes';
 import { AppShell } from './AppShell';
 import { opcoesSessao } from './consultas';
 
@@ -10,10 +10,10 @@ export function GuardaDeSessao() {
 
   if (sessao.isPending) {
     return (
-      <div className="tela-simples" data-orbe="global">
+      <div className="tela-simples" data-orbe="global" data-density="operational">
         <div className="tela-simples__box">
           <MarcaOrbe />
-          <p role="status">Carregando sessão…</p>
+          <EstadoCarregando texto="Carregando sessão…" className="tela-simples__carregando" />
         </div>
       </div>
     );
@@ -21,13 +21,14 @@ export function GuardaDeSessao() {
 
   if (sessao.isError || sessao.data === undefined) {
     return (
-      <div className="tela-simples" data-orbe="global">
+      <div className="tela-simples" data-orbe="global" data-density="operational">
         <div className="tela-simples__box">
           <MarcaOrbe />
-          <Alerta>Não foi possível verificar a sessão.</Alerta>
-          <Botao variante="secundario" onClick={() => void sessao.refetch()}>
-            Tentar novamente
-          </Botao>
+          <BlocoErro
+            titulo="Não foi possível verificar a sessão."
+            descricao="Verifique a conexão e tente novamente."
+            aoTentarNovamente={() => void sessao.refetch()}
+          />
         </div>
       </div>
     );

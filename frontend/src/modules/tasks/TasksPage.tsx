@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -13,20 +13,25 @@ import type { SessaoAtiva, SessaoFoco } from '../../api/modelos';
 import { chaves, opcoesFocoAtivo, opcoesHistorico, opcoesTarefas } from '../../app/consultas';
 import { formatarCronometro, formatarDataHora, mensagemDeErro } from '../../app/foco/duracao';
 import { TempoDaSessao } from '../../app/foco/TempoDaSessao';
+import { useTituloPagina } from '../../app/titulo';
 import {
   Alerta,
+  BlocoErro,
   Botao,
   Cartao,
+  EstadoCarregando,
   EstadoVazio,
   IconeCheck,
   IconeCirculo,
   IconeEncerrar,
   IconePausa,
   IconePlay,
+  RegiaoViva,
   Selo,
 } from '../../design-system/componentes';
 
 export function TasksPage() {
+  useTituloPagina('Tasks');
   const cliente = useQueryClient();
   const tarefas = useQuery(opcoesTarefas);
   const focoAtivo = useQuery(opcoesFocoAtivo);
@@ -35,6 +40,8 @@ export function TasksPage() {
   const [titulo, setTitulo] = useState('');
   const [erroFormulario, setErroFormulario] = useState<string | null>(null);
   const [erroAcao, setErroAcao] = useState<string | null>(null);
+  const [anuncio, setAnuncio] = useState('');
+  const tituloRef = useRef<HTMLInputElement>(null);
 
   const sessaoAberta = focoAtivo.data?.ativa === true ? focoAtivo.data.sessao : null;
 
@@ -53,19 +60,22 @@ export function TasksPage() {
 
   const criar = useMutation({
     mutationFn: criarTarefa,
-    onSuccess: async () => {
+    onSuccess: async (tarefaCriada) => {
       setTitulo('');
       setErroFormulario(null);
       setErroAcao(null);
+      setAnuncio(`Tarefa “${tarefaCriada.titulo}” criada.`);
       await cliente.invalidateQueries({ queryKey: chaves.tarefas });
+      tituloRef.current?.focus();
     },
     onError: (erro) => setErroFormulario(mensagemDeErro(erro)),
   });
 
   const concluir = useMutation({
     mutationFn: concluirTarefa,
-    onSuccess: async () => {
+    onSuccess: async (tarefaConcluida) => {
       setErroAcao(null);
+      setAnuncio(`Tarefa “${tarefaConcluida.titulo}” concluída.`);
       await cliente.invalidateQueries({ queryKey: chaves.tarefas });
     },
     onError: aoErroDaAcao,
@@ -73,25 +83,37 @@ export function TasksPage() {
 
   const iniciar = useMutation({
     mutationFn: iniciarFoco,
-    onSuccess: atualizarFoco,
+    onSuccess: (sessao) => {
+      atualizarFoco(sessao);
+      setAnuncio(`Foco iniciado em “${sessao.tarefaTitulo}”.`);
+    },
     onError: aoErroDaAcao,
   });
 
   const pausar = useMutation({
     mutationFn: pausarFoco,
-    onSuccess: atualizarFoco,
+    onSuccess: (sessao) => {
+      atualizarFoco(sessao);
+      setAnuncio('Foco pausado.');
+    },
     onError: aoErroDaAcao,
   });
 
   const retomar = useMutation({
     mutationFn: retomarFoco,
-    onSuccess: atualizarFoco,
+    onSuccess: (sessao) => {
+      atualizarFoco(sessao);
+      setAnuncio('Foco retomado.');
+    },
     onError: aoErroDaAcao,
   });
 
   const encerrar = useMutation({
     mutationFn: encerrarFoco,
-    onSuccess: atualizarFoco,
+    onSuccess: (sessao) => {
+      atualizarFoco(sessao);
+      setAnuncio('Foco encerrado.');
+    },
     onError: aoErroDaAcao,
   });
 
@@ -111,14 +133,18 @@ export function TasksPage() {
   }
 
   return (
-    <div className="page">
+    <div className="page" data-orbe="global" data-density="operational">
       <header className="page__header">
         <p className="eyebrow">Tasks · foco</p>
-        <h1 className="page-title">Tasks</h1>
+        <h1 className="page-title" tabIndex={-1}>
+          Tasks
+        </h1>
         <p className="page__subtitle">
           Crie tarefas, inicie o foco e acompanhe o tempo trabalhado em cada sessão.
         </p>
       </header>
+
+      <RegiaoViva mensagem={anuncio} />
 
       {erroAcao !== null ? <Alerta>{erroAcao}</Alerta> : null}
 
@@ -129,6 +155,7 @@ export function TasksPage() {
             <div className="orbe-field">
               <label htmlFor="titulo-tarefa">Título da tarefa</label>
               <input
+                ref={tituloRef}
                 id="titulo-tarefa"
                 name="titulo"
                 type="text"
@@ -157,19 +184,27 @@ export function TasksPage() {
         <Cartao className="focus-card">
           <h2 className="section-title">Foco</h2>
           {focoAtivo.isPending ? (
-            <p role="status">Carregando foco…</p>
+            <EstadoCarregando texto="Carregando foco…" />
           ) : focoAtivo.isError ? (
-            <div>
-              <Alerta>Não foi possível carregar a sessão de foco.</Alerta>
-              <Botao variante="secundario" onClick={() => void focoAtivo.refetch()}>
-                Tentar novamente
-              </Botao>
-            </div>
+            <BlocoErro
+              className="bloco-erro--compacto"
+              titulo="Não foi possível carregar a sessão de foco."
+              descricao="Tente novamente para atualizar o foco."
+              aoTentarNovamente={() => void focoAtivo.refetch()}
+            />
           ) : sessaoAberta === null ? (
             <EstadoVazio descricao="Nenhuma sessão de foco em andamento. Inicie o foco a partir de uma tarefa aberta." />
           ) : (
             <>
-              <Selo icone={sessaoAberta.status === 'ativa' ? <IconePlay /> : <IconePausa />}>
+              <Selo
+                icone={
+                  sessaoAberta.status === 'ativa' ? (
+                    <IconePlay tamanho="sm" />
+                  ) : (
+                    <IconePausa tamanho="sm" />
+                  )
+                }
+              >
                 {sessaoAberta.status === 'ativa' ? 'Em foco' : 'Pausada'}
               </Selo>
               <p className="focus-card__task">{sessaoAberta.tarefaTitulo}</p>
@@ -223,14 +258,14 @@ export function TasksPage() {
           ) : null}
         </div>
         {tarefas.isPending ? (
-          <p role="status">Carregando tarefas…</p>
+          <EstadoCarregando texto="Carregando tarefas…" />
         ) : tarefas.isError ? (
-          <div>
-            <Alerta>Não foi possível carregar as tarefas.</Alerta>
-            <Botao variante="secundario" onClick={() => void tarefas.refetch()}>
-              Tentar novamente
-            </Botao>
-          </div>
+          <BlocoErro
+            className="bloco-erro--compacto"
+            titulo="Não foi possível carregar as tarefas."
+            descricao="Tente novamente para atualizar a lista."
+            aoTentarNovamente={() => void tarefas.refetch()}
+          />
         ) : tarefas.data.length === 0 ? (
           <EstadoVazio descricao="Nenhuma tarefa criada ainda. Crie a primeira acima." />
         ) : (
@@ -240,14 +275,21 @@ export function TasksPage() {
               const emAndamentoNesta = sessaoAberta !== null && sessaoAberta.tarefaId === tarefa.id;
               const iniciarDesabilitado =
                 !aberta || sessaoAberta !== null || iniciar.isPending || concluir.isPending;
+              const rotuloIniciar = emAndamentoNesta
+                ? sessaoAberta.status === 'pausada'
+                  ? 'Sessão pausada'
+                  : 'Sessão em andamento'
+                : 'Iniciar foco';
               return (
-                <li key={tarefa.id} className="task-item">
+                <li key={tarefa.id} className="orbe-item task-item">
                   <div className="task-item__info">
                     <p className="task-item__title">{tarefa.titulo}</p>
                     <p className="task-item__meta">Criada em {formatarDataHora(tarefa.criadaEm)}</p>
                   </div>
                   <div className="task-item__status">
-                    <Selo icone={aberta ? <IconeCirculo /> : <IconeCheck />}>
+                    <Selo
+                      icone={aberta ? <IconeCirculo tamanho="sm" /> : <IconeCheck tamanho="sm" />}
+                    >
                       {aberta ? 'Aberta' : 'Concluída'}
                     </Selo>
                   </div>
@@ -262,16 +304,12 @@ export function TasksPage() {
                         disabled={iniciarDesabilitado}
                         aria-label={
                           emAndamentoNesta
-                            ? `Sessão de foco em andamento: ${tarefa.titulo}`
+                            ? `${rotuloIniciar}: ${tarefa.titulo}`
                             : `Iniciar foco em ${tarefa.titulo}`
                         }
                       >
                         <IconePlay />
-                        {emAndamentoNesta
-                          ? sessaoAberta.status === 'pausada'
-                            ? 'Sessão pausada'
-                            : 'Sessão em andamento'
-                          : 'Iniciar foco'}
+                        {rotuloIniciar}
                       </Botao>
                       <Botao
                         variante="secundario"
@@ -297,20 +335,20 @@ export function TasksPage() {
       <Cartao>
         <h2 className="section-title">Histórico de sessões</h2>
         {historico.isPending ? (
-          <p role="status">Carregando histórico…</p>
+          <EstadoCarregando texto="Carregando histórico…" />
         ) : historico.isError ? (
-          <div>
-            <Alerta>Não foi possível carregar o histórico.</Alerta>
-            <Botao variante="secundario" onClick={() => void historico.refetch()}>
-              Tentar novamente
-            </Botao>
-          </div>
+          <BlocoErro
+            className="bloco-erro--compacto"
+            titulo="Não foi possível carregar o histórico."
+            descricao="Tente novamente para atualizar o histórico."
+            aoTentarNovamente={() => void historico.refetch()}
+          />
         ) : historico.data.length === 0 ? (
           <EstadoVazio descricao="Nenhuma sessão encerrada ainda. Encerre um foco para ver a duração aqui." />
         ) : (
           <ul className="history-list">
             {historico.data.map((sessao) => (
-              <li key={sessao.id} className="history-item">
+              <li key={sessao.id} className="orbe-item history-item">
                 <div>
                   <p className="history-item__title">{sessao.tarefaTitulo}</p>
                   <p className="history-item__meta">

@@ -3,9 +3,11 @@ import { LoginPage } from '../modules/auth/LoginPage';
 import { TasksPage } from '../modules/tasks/TasksPage';
 import { TodayPage } from '../modules/today/TodayPage';
 import { GuardaDeSessao } from './GuardaDeSessao';
+import { PaginaNaoEncontrada } from './PaginaNaoEncontrada';
 
 const rotaRaiz = createRootRoute({
   component: GuardaDeSessao,
+  notFoundComponent: PaginaNaoEncontrada,
 });
 
 const rotaLogin = createRoute({

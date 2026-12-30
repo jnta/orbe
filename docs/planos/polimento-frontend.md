@@ -1,9 +1,10 @@
 # Polimento de frontend — shell/menu, padronização visual e mobile (#15)
 
-- **Status:** diagnóstico + proposta de correção pronta para implementação (Orbe · Vitrine); **nenhum código de aplicação, API ou schema foi alterado nesta entrega**
+- **Status:** diagnóstico Vitrine aprovado; **P0 + P1 + P2 implementados** na branch `fix/polimento-frontend` (Orbe · Obra, §10); aguardando revisão independente + verify da Orbe · Prova e decisão de merge/PR
 - **Data:** 30/12/2026
-- **Base:** `origin/main` em `98ec852` (`Merge pull request #14 from jnta/docs/status-captura`)
-- **Branch/worktree:** `docs/polimento-frontend-ux` em `/home/jnta/Documents/Code/worktrees/orbe-polimento-frontend-ux`
+- **Base do diagnóstico:** `origin/main` em `98ec852` (`Merge pull request #14 from jnta/docs/status-captura`); plano mergeado em `main` no PR #16 (`50fd580`)
+- **Branch/worktree do diagnóstico:** `docs/polimento-frontend-ux` em `/home/jnta/Documents/Code/worktrees/orbe-polimento-frontend-ux`
+- **Branch/worktree da implementação:** `fix/polimento-frontend` em `/home/jnta/Documents/Code/worktrees/orbe-polimento-frontend` (base `origin/main` em `50fd580`)
 - **Issue:** [#15 — Polimento de frontend: shell/menu, padronização visual e mobile](https://github.com/jnta/orbe/issues/15)
 - **Skill obrigatória aplicada:** `taste-impeccable` (modo Operate; preserva a identidade e o Design System 2.0)
 - **Fontes:** [PRD 0.1](../prd.md), [Design System 2.0](../design-system/README.md), [`tokens.css`](../design-system/tokens.css), [`Orbe-Design-System.html`](../design-system/Orbe-Design-System.html) (cap. 10), [Rotina diária](rotina-diaria.md), código atual do frontend em `98ec852`
@@ -530,3 +531,49 @@ Arquivos de evidência visual inspecionados (temporários em `/tmp/opencode/qa-o
 3. **P1 — componentes/estados/tokens:** `Botao`/`BotaoLink`/variantes, cartões/itens, ícones/raios, `EstadoCarregando`/`BlocoErro`/`EstadoVazio`, ajuste de Hoje/Tasks/Captura/Login; remover CSS duplicado/órfão e `color-scheme`.
 4. **P1/P2 — captura e acabamento:** margem/rodapé mobile, descarte de item, wrap de Tab, toast de Desfazer, ajuda/copy, validar 390×500.
 5. **Verificação:** `make check` + `make gate-pr` via `heavy-run`; testes novos; revisão independente + verify da Orbe · Prova com `taste-impeccable` e axe default; depois sim atualizar a stack local (8090/5173), issue/Project/passagem e liberar a UI de #9.
+
+
+## 10. Implementação e evidências (Orbe · Obra — 30/12/2026)
+
+- **Escopo:** UI-only; nenhuma alteração de backend, API, schema, regra de produto/domínio ou dependência nova.
+- **Worktree/branch:** `/home/jnta/Documents/Code/worktrees/orbe-polimento-frontend`, `fix/polimento-frontend`, criada de `origin/main` em `50fd580`.
+- **Commits de código/testes:**
+  - `dab3c64` (`fix(frontend): corrige shell, navegação, estados, componentes e mobile do polimento`)
+  - `01adadc` (`test(frontend): cobre shell, navegação, estados, login e captura no polimento`)
+  - este documento/README entram em commit de docs seguinte, sem reescrever os commits anteriores.
+
+### 10.1 O que foi implementado (P0/P1/P2)
+
+| Frente | Implementação |
+| --- | --- |
+| **P0 — shell recolhido** | `.orbe-brand__name` (classe real do JSX) ocultado no rail; aside com padding lateral `--orbe-space-8` (55 px úteis), `overflow-x: hidden`; topo em coluna com marca 44×44 e toggle 44×44 (ícone gira 180° e `aria-expanded`/`aria-label`/`aria-controls`); Capturar 44×44 com badge numérico visual (2 pendentes/Rascunho) e nome acessível completo; nav 44×44 com peso 700 vs 400, barra e `aria-current`; chip de foco ativo compacto (ícone + tempo tabular, alvo ≥44, título/tooltip e texto acessível preservado), vazio omitido no rail; Sair 44×44 só ícone com nome acessível; foco preservado no toggle e preferência persistida em `orbe.nav.recolhida`. E2E valida `scrollWidth <= clientWidth`, toggle/capturar dentro do rail, chip/tempo e badge visíveis, reload e axe. |
+| **P1 — mobile** | Estrutura dedicada `.shell__mobile` (aside desktop oculta ≤760px, sem desmontar estado): linha 1 identidade (marca + usuário em caption com ellipsis/title), Capturar com rótulo visível (sem `kbd` em toque/≤760), Sair 44×44; linha 2 abas 44 px com `aria-current`/peso/barra; chip ativo opcional em linha 3 (vazio não renderiza caixa). Em <360px (320px) o usuário fica apenas `sr-only`/no `aria-label` do Sair, mantendo “Capturar” e zero overflow. Alturas medidas no e2e: ≤120 px sem foco e ≤180 px com foco; ordem DOM = leitura visual; 320px sem overflow. |
+| **P1 — navegação/rotas** | Títulos por página via `useTituloPagina`/`tituloDocumento` (`Hoje · Orbe`, `Tasks · Orbe`, `Entrar · Orbe`, `Página não encontrada · Orbe`); em mudança de rota SPA (clique, teclado, back/forward) foco no `<h1>` (tabIndex -1) + anúncio em `RegiaoViva`, sem roubar foco no carregamento inicial; skip link primeiro Tab (e2e); link ativo com `aria-current`, peso 700 vs 400, barra/underline; `notFoundComponent` com `<h1>Página não encontrada</h1>`, texto e `BotaoLink` “Ir para Hoje” (inclui `/estudos` até #9). |
+| **P1 — estados compartilhados** | Novos `EstadoCarregando` (status + esqueleto `aria-hidden`), `BlocoErro` (mensagem em `role=alert` com ícone 20 px + retry fora da região viva), `RegiaoViva` (status/live/atomic) e `Alerta` centralizando `IconeAlerta` 16 px (removido ícone manual da Captura). `EstadoVazio` mantém “Sem registro” em região de status apenas no bloco de texto, com ação fora. Hoje não exibe mais esqueleto de data no erro inicial; Tasks troca `<div>` cru por `BlocoErro`/`EstadoCarregando` e ganha região viva própria com anúncio de criação/conclusão/início/pausa/retomada/encerramento (foco volta ao título da tarefa após criar); Captura/Guarda/Login usam os mesmos componentes (Login só com erros, sem região de sucesso). |
+| **P1 — validação Login** | Validação campo a campo (`Informe o usuário.` / `Informe a senha.`), resumo em `Alerta`/`role=alert`, `aria-invalid` somente no campo com erro, `aria-describedby="erro-login"` no campo inválido (ambos em erro de servidor), foco no primeiro inválido, limpeza do erro de campo ao digitar; mostrar/ocultar senha preservado (44 px, `aria-pressed`, `aria-controls`) via `BotaoIcone`. |
+| **P1 — tokens/componentes** | Sem hex/rgb novo e sem tokens DS 2.1: ícones 16/20 via `Icone tamanho="sm|md"` (marca 28/40); raios 8/16 (`--orbe-button`/`--orbe-dialog`), `.kbd` com raio de botão; `.orbe-card` nível 1 e nova `.orbe-item` nível 2 reutilizados por indicadores/login/tarefas/histórico/agenda/itens de captura; `.shell__captura` sem override de cor (usa `Botao` primário); sucesso com `--orbe-action` (sem usar acento de Finanças); eyebrow único (12/16, 700, 0.08em, uppercase); `color-scheme: dark`; `data-orbe="global"`/densidades explícitas (Tasks `operational`, Hoje/Login `contemplative`, Captura `operational`). |
+| **P1 — botões/ações** | `Botao` polimórfico com `ref` e variantes `primario/secundario/perigo/texto`, `BotaoLink` para links com aparência de botão e `BotaoIcone` com rótulo obrigatório; estados hover/active/focus/disabled sem `opacity` global; links de Hoje convertidos para `BotaoLink`; “Descartar item” agora `perigo`; “Descartar captura/tudo” e “Encerrar foco” `perigo`; “Remover compromisso” (com Desfazer) segue `secundario`; `Iniciar foco` na lista de tarefas é `secundario` (primário só no cartão Foco/Próxima tarefa). `aria-label` do iniciar/concluir inclui o texto visível (corrige axe `label-content-name-mismatch`). |
+| **P1/P2 — Captura mobile e acabamento** | Diálogo com `max-width` explícito e grade de linhas (cabeçalho/corpo rolável/rodapé); mobile com margem 8 px (374 px em 390), `max-height: calc(100dvh - 16px)`, rodapé compacto com primário full width e hint/descartar organizados (medido ≤132 px no e2e), descarte de item `perigo`, ícone de alerta único; handler de wrap de Tab mantém ciclo fechado no diálogo. `interactive-widget=resizes-content` no viewport; `theme-color` documentado; toast de Desfazer movido para o DOM logo após o título da agenda (próximo Tab) mantendo visual fixo, foco vai para o título da agenda e, se o toast sumir enquanto o foco estiver nele, o foco retorna ao título; `/estudos` 404 tratado; copy “Sem foco em andamento”; indicadores do Hoje em linhas compactas no mobile; `role=status` do vazio fora da ação; marca com `aria-label`/`title` coerentes. |
+
+### 10.2 Testes e evidências
+
+- **Vitest (10 arquivos, 36 testes):** novos `tests/shell.test.tsx` (recolher/expandir, `aria-expanded`, `aria-controls`, persistência e atalho `C` fora/dentro de campo), `tests/login-validacao.test.tsx` (vazio e só um campo inválido, foco, `aria-invalid`/`aria-describedby`, limpeza ao editar), `tests/navegacao.test.ts` (títulos `Página · Orbe`) e `tests/componentes.test.tsx` ampliado (Alerta com ícone 16, EstadoCarregando, BlocoErro com ícone 20 e retry, EstadoVazio sem ação dentro do status). Testes existentes de Login/Tasks/Hoje/Captura preservados e verdes.
+- **E2E Playwright + axe default (14 execuções = 7 cenários × 1440×900 e 390×844):** os 5 cenários anteriores (Tasks/Focus, Hoje sem/com evidência, Captura) seguem verdes; Captura ganhou verificações de geometria do diálogo (680 desktop / 374 mobile), wrap de Tab, rodapé compacto/primário full width no mobile, rail recolhido com foco ativo + badge + axe/overflow, header mobile ≤120/≤180 px e `kbd` oculto. Novos cenários: (1) validação de Login, títulos/foco/ativo/back, `/estudos` 404 com link, shell recolhido persistente/rail sem overflow/thresholds de peso, shell mobile compacto/ordem/alvos/320px/axe/overflow; (2) erro inicial de Hoje sem esqueleto de data, estados de erro/carregando de Tasks com `BlocoErro`/retry, criação de tarefa com anúncio em região viva e foco no campo. Axe default sem filtro de tags **0 violações** em todos os pontos verificados (incluindo rail com foco/pendência, shell mobile/320px e Tasks com sucesso).
+- **Checks reais (30/12/2026, `heavy-run` v2, `--resource worktree:/home/jnta/Documents/Code/worktrees/orbe-polimento-frontend`):**
+
+| Check | Resultado | Tempo |
+| --- | --- | --- |
+| `make check` (heavy; backend Gradle up-to-date + frontend completo) | PASS — 99 testes rápidos backend + 36 Vitest em 10 arquivos | 16,45 s |
+| `make clean && make gate-pr` (heavy) | PASS — check + 20 integração Testcontainers + bootJar/build Vite + e2e 14/14 (~66 s; axe default) | 141,35 s |
+| `make gate-pr` (heavy, aquecido) | PASS — check + build + e2e 14/14 (~66 s; axe default) | 91,03 s |
+| `make mutation` (heavy; PIT `tasks.domain`, threshold 85%) | PASS — 143 mutantes, 131 mortos (**92%**), 174/174 linhas | 18,96 s |
+
+### 10.3 Decisões fechadas na implementação (§8) e limitações
+
+- **Tokens DS 2.1:** não foram adicionados `--orbe-success`/`--orbe-icon-*`; a escala 16/20 vive em `Icone` (`sm`/`md`) e sucesso usa `--orbe-action`, sem cores novas. Atualização do DS fica para rodada própria.
+- **Margem do diálogo mobile:** adotados 8 px (`width/max-width: calc(100vw - 16px)` = 374 px em 390), verificado no e2e; 320 px também sem overflow.
+- **Foco na navegação:** `<h1>` recebe foco + anúncio em região viva após navegação SPA (clique/teclado/back-forward), sem foco no load inicial; skip link continua primeiro Tab (e2e).
+- **Toast de Desfazer:** mantido visual fixo, mas movido para o DOM dentro da agenda logo após o título (próximo Tab), com foco no título da agenda e proteção caso o toast suma com foco nele. Pausa do timeout em hover/focus não foi implementada (8 s mantidos); registrado como acabamento opcional.
+- **`interactive-widget=resizes-content`:** adicionado ao meta viewport; não validado em aparelho físico/teclado virtual real.
+- **`/estudos`:** 404 tratado com `h1` e link “Ir para Hoje”; não antecipa #9 nem altera a decisão de modelagem de Estudos.
+- **Limitações de verificação:** e2e em Chromium emulado 1440×900/390×844 (e 320 px no cenário de shell), sem Safari/Firefox, aparelho físico, teclado virtual real ou leitor de tela manual; axe automatizado cobre o critério de acessibilidade mas não substitui leitura assistiva humana. Atualização da stack local 8090/5173 e novo ciclo de revisão/verify da Orbe · Prova ficam para depois do push.

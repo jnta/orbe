@@ -21,7 +21,10 @@ import { chaves, opcoesRascunhoCaptura } from '../../app/consultas';
 import { mensagemDeErro } from '../../app/foco/duracao';
 import {
   Alerta,
+  BlocoErro,
   Botao,
+  BotaoIcone,
+  EstadoCarregando,
   IconeAlerta,
   IconeAtualizar,
   IconeCheck,
@@ -29,6 +32,7 @@ import {
   IconeLivro,
   IconeTarefas,
   IconeX,
+  RegiaoViva,
 } from '../../design-system/componentes';
 import {
   classeBadgeStatus,
@@ -570,6 +574,25 @@ export function DialogoCaptura({ aberto, aoFechar, aoAnunciar }: Props) {
         evento.preventDefault();
         void confirmar();
       }
+      return;
+    }
+    if (evento.key !== 'Tab' || dialogRef.current === null) return;
+    const focaveis = Array.from(
+      dialogRef.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    );
+    if (focaveis.length === 0) return;
+    const primeiro = focaveis[0];
+    const ultimo = focaveis[focaveis.length - 1];
+    if (primeiro === undefined || ultimo === undefined) return;
+    const ativo = document.activeElement;
+    if (evento.shiftKey && (ativo === primeiro || !dialogRef.current.contains(ativo))) {
+      evento.preventDefault();
+      ultimo.focus();
+    } else if (!evento.shiftKey && (ativo === ultimo || !dialogRef.current.contains(ativo))) {
+      evento.preventDefault();
+      primeiro.focus();
     }
   }
 
@@ -604,39 +627,26 @@ export function DialogoCaptura({ aberto, aoFechar, aoAnunciar }: Props) {
   const corpoDialogo = (() => {
     if (etapa === 'carregando') {
       return (
-        <div className="carregando-dialogo">
-          <p role="status">Carregando rascunho de captura…</p>
-          <div className="esqueleto esqueleto--titulo" aria-hidden="true" />
-          <div className="esqueleto esqueleto--linha" aria-hidden="true" />
-        </div>
+        <EstadoCarregando texto="Carregando rascunho de captura…" className="carregando-dialogo" />
       );
     }
     if (etapa === 'erroCarregamento') {
       return (
-        <div className="captura-erro">
-          <Alerta>Não foi possível carregar o rascunho de captura.</Alerta>
-          <Botao
-            variante="secundario"
-            onClick={() => {
-              setEtapa('carregando');
-              void rascunho.refetch();
-            }}
-          >
-            <IconeAtualizar />
-            Tentar novamente
-          </Botao>
-        </div>
+        <BlocoErro
+          className="bloco-erro--compacto"
+          titulo="Não foi possível carregar o rascunho de captura."
+          descricao="Verifique a conexão e tente novamente."
+          aoTentarNovamente={() => {
+            setEtapa('carregando');
+            void rascunho.refetch();
+          }}
+        />
       );
     }
     if (etapa === 'escrever') {
       return (
         <>
-          {erroTexto !== null ? (
-            <Alerta id="erro-captura-texto">
-              <IconeAlerta />
-              {erroTexto}
-            </Alerta>
-          ) : null}
+          {erroTexto !== null ? <Alerta id="erro-captura-texto">{erroTexto}</Alerta> : null}
           <p className="section-hint">
             Escreva uma frase em português. O Orbe separa em itens editáveis e nada é gravado antes
             da sua confirmação.
@@ -679,11 +689,7 @@ export function DialogoCaptura({ aberto, aoFechar, aoAnunciar }: Props) {
     if (etapa === 'interpretando') {
       return (
         <>
-          <div className="carregando-dialogo">
-            <p role="status">Interpretando texto…</p>
-            <div className="esqueleto esqueleto--titulo" aria-hidden="true" />
-            <div className="esqueleto esqueleto--linha" aria-hidden="true" />
-          </div>
+          <EstadoCarregando texto="Interpretando texto…" className="carregando-dialogo" />
           <section className="captura-original" aria-label="Texto original preservado">
             <p className="rotulo-campo">Texto original</p>
             <p className="captura-original__texto">{texto}</p>
@@ -733,9 +739,13 @@ export function DialogoCaptura({ aberto, aoFechar, aoAnunciar }: Props) {
           </p>
           <ul className="lista-criados" aria-label="Itens criados">
             {resultado.criados.map((criado, indice) => (
-              <li key={`${criado.referenciaId}-${indice}`}>
+              <li key={`${criado.referenciaId}-${indice}`} className="orbe-item">
                 <span className="orbe-badge">
-                  {criado.tipo === 'estudo' ? <IconeLivro /> : <IconeTarefas />}
+                  {criado.tipo === 'estudo' ? (
+                    <IconeLivro tamanho="sm" />
+                  ) : (
+                    <IconeTarefas tamanho="sm" />
+                  )}
                   <span>{rotuloTipo(criado.tipo)}</span>
                 </span>
                 <span>{criado.titulo}</span>
@@ -745,7 +755,7 @@ export function DialogoCaptura({ aberto, aoFechar, aoAnunciar }: Props) {
           {pendentesRestantes > 0 ? (
             <p className="aviso-pendencia" role="status">
               <span className="aviso-pendencia__linha">
-                <IconeAlerta />
+                <IconeAlerta tamanho="sm" />
                 <span>
                   {pendentesRestantes}{' '}
                   {pendentesRestantes === 1
@@ -791,13 +801,18 @@ export function DialogoCaptura({ aberto, aoFechar, aoAnunciar }: Props) {
     const erroReferencia = erroDoCampo(item, 'referenciaUrl');
     const status = item.status;
     return (
-      <li key={item.id} className="item-captura" data-item-id={item.id} data-status={status}>
+      <li
+        key={item.id}
+        className="orbe-item item-captura"
+        data-item-id={item.id}
+        data-status={status}
+      >
         <div className="item-captura__cabecalho">
           <span className="item-captura__indice">
             Item {indice + 1} de {total}
           </span>
           <span className={`orbe-badge ${classeBadgeStatus(status)}`}>
-            {status === 'pronto' ? <IconeCheck /> : <IconeAlerta />}
+            {status === 'pronto' ? <IconeCheck tamanho="sm" /> : <IconeAlerta tamanho="sm" />}
             <span>{rotuloStatus(status)}</span>
           </span>
         </div>
@@ -913,7 +928,7 @@ export function DialogoCaptura({ aberto, aoFechar, aoAnunciar }: Props) {
         {status !== 'pronto' ? (
           <div className="aviso-pendencia">
             <p className="aviso-pendencia__linha">
-              <IconeAlerta />
+              <IconeAlerta tamanho="sm" />
               <span>{item.motivo}</span>
             </p>
             {status === 'pendente_duplicata' || status === 'pendente_revisao' ? (
@@ -942,8 +957,7 @@ export function DialogoCaptura({ aberto, aoFechar, aoAnunciar }: Props) {
         ) : null}
         <div className="item-captura__acoes">
           <Botao
-            variante="secundario"
-            className="orbe-button--texto"
+            variante="perigo"
             onClick={() => void descartarItem(item.id)}
             disabled={ocupadoGeral}
           >
@@ -959,7 +973,7 @@ export function DialogoCaptura({ aberto, aoFechar, aoAnunciar }: Props) {
     if (etapa === 'carregando' || etapa === 'erroCarregamento') {
       return (
         <div className="dialogo__rodape">
-          <Botao variante="secundario" onClick={() => void fechar()}>
+          <Botao variante="secundario" className="dialogo__descartar" onClick={() => void fechar()}>
             Fechar
           </Botao>
         </div>
@@ -971,6 +985,7 @@ export function DialogoCaptura({ aberto, aoFechar, aoAnunciar }: Props) {
           {captura !== null ? (
             <Botao
               variante="perigo"
+              className="dialogo__descartar"
               id="captura-descartar-captura"
               onClick={pedirDescarte}
               disabled={confirmarDescarte || ocupadoGeral}
@@ -979,12 +994,21 @@ export function DialogoCaptura({ aberto, aoFechar, aoAnunciar }: Props) {
               Descartar captura
             </Botao>
           ) : (
-            <Botao variante="secundario" onClick={() => void fechar()}>
+            <Botao
+              variante="secundario"
+              className="dialogo__descartar"
+              onClick={() => void fechar()}
+            >
               Cancelar
             </Botao>
           )}
           <div className="dialogo__rodape-acoes">
-            <Botao type="submit" form="form-captura" disabled={ocupadoGeral}>
+            <Botao
+              type="submit"
+              form="form-captura"
+              className="dialogo__principal"
+              disabled={ocupadoGeral}
+            >
               {erro !== null ? <IconeAtualizar /> : <IconeCheck />}
               {erro !== null ? 'Tentar novamente' : 'Interpretar'}
             </Botao>
@@ -995,7 +1019,7 @@ export function DialogoCaptura({ aberto, aoFechar, aoAnunciar }: Props) {
     if (etapa === 'interpretando') {
       return (
         <div className="dialogo__rodape">
-          <Botao variante="secundario" onClick={() => void fechar()}>
+          <Botao variante="secundario" className="dialogo__descartar" onClick={() => void fechar()}>
             Fechar e manter rascunho
           </Botao>
         </div>
@@ -1003,9 +1027,10 @@ export function DialogoCaptura({ aberto, aoFechar, aoAnunciar }: Props) {
     }
     if (etapa === 'revisar' && captura !== null) {
       return (
-        <div className="dialogo__rodape">
+        <div className="dialogo__rodape dialogo__rodape--revisao">
           <Botao
             variante="perigo"
+            className="dialogo__descartar"
             id="captura-descartar-captura"
             onClick={pedirDescarte}
             disabled={confirmarDescarte || ocupadoGeral}
@@ -1014,11 +1039,12 @@ export function DialogoCaptura({ aberto, aoFechar, aoAnunciar }: Props) {
             Descartar captura
           </Botao>
           <div className="dialogo__rodape-acoes">
-            <span className="field-hint" id="dica-confirmar-captura">
+            <span className="field-hint dialogo__dica" id="dica-confirmar-captura">
               {dicaConfirmar(prontos, pendentes)}
             </span>
             <Botao
               variante="primario"
+              className="dialogo__principal"
               onClick={() => void confirmar()}
               disabled={prontos === 0 || ocupadoGeral}
               aria-describedby="dica-confirmar-captura"
@@ -1034,13 +1060,13 @@ export function DialogoCaptura({ aberto, aoFechar, aoAnunciar }: Props) {
       const pendentesRestantes = resultado.restante === null ? 0 : resultado.restante.itens.length;
       return (
         <div className="dialogo__rodape">
-          <Botao variante="secundario" onClick={() => void fechar()}>
+          <Botao variante="secundario" className="dialogo__descartar" onClick={() => void fechar()}>
             Fechar
           </Botao>
           <div className="dialogo__rodape-acoes">
             {pendentesRestantes > 0 ? (
-              <Botao variante="primario" onClick={revisarPendentes}>
-                <IconeAlerta />
+              <Botao variante="primario" className="dialogo__principal" onClick={revisarPendentes}>
+                <IconeAlerta tamanho="sm" />
                 Revisar pendentes
               </Botao>
             ) : null}
@@ -1059,6 +1085,7 @@ export function DialogoCaptura({ aberto, aoFechar, aoAnunciar }: Props) {
       id="dialogo-captura"
       className="orbe-dialog"
       data-orbe="global"
+      data-density="operational"
       aria-labelledby="captura-titulo"
       aria-describedby="captura-descricao"
       aria-busy={
@@ -1080,14 +1107,9 @@ export function DialogoCaptura({ aberto, aoFechar, aoAnunciar }: Props) {
             {titulo}
           </h2>
         </div>
-        <button
-          type="button"
-          className="orbe-icon-button"
-          onClick={() => void fechar()}
-          aria-label="Fechar captura"
-        >
+        <BotaoIcone rotulo="Fechar captura" onClick={() => void fechar()}>
           <IconeX />
-        </button>
+        </BotaoIcone>
       </div>
       <p id="captura-descricao" className="sr-only">
         Captura textual global: escreva uma frase, revise itens editáveis e confirme explicitamente
@@ -1095,9 +1117,7 @@ export function DialogoCaptura({ aberto, aoFechar, aoAnunciar }: Props) {
       </p>
       <div className="dialogo__corpo">{corpoDialogo}</div>
       {rodape()}
-      <p className="sr-only" role="status" aria-live="polite">
-        {anuncioInterno}
-      </p>
+      <RegiaoViva mensagem={anuncioInterno} />
     </dialog>
   );
 }
