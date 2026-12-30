@@ -20,9 +20,6 @@ public final class AvaliadorDeItens {
       "Corrija os campos marcados para confirmar este item.";
   public static final String MOTIVO_REVISAO =
       "A frase tem mais de uma leitura possível. Confirme o tipo e o título antes de criar.";
-  public static final String MOTIVO_ESTUDO =
-      "Estudos entram no próximo recorte. Edite ou descarte este item; tarefas prontas podem ser"
-          + " confirmadas.";
 
   private AvaliadorDeItens() {}
 
@@ -63,24 +60,36 @@ public final class AvaliadorDeItens {
   }
 
   /**
-   * Avalia um item contra os demais itens da captura e os títulos de tarefas existentes.
+   * Avalia um item contra os demais itens da captura e os títulos de tarefas e estudos existentes.
    *
    * <p>Precedência: inválido &gt; pendente por duplicata &gt; pendente por revisão de interpretação
-   * &gt; pendente de estudo (sem módulo {@code study} neste recorte) &gt; pronto.
+   * &gt; pronto (tarefa e estudo, com {@code study} disponível).
    */
   public static AvaliacaoDeItem avaliar(
       ItemDeCaptura item,
       List<ItemDeCaptura> itensDaCaptura,
-      List<String> titulosTarefasExistentes) {
+      List<String> titulosTarefasExistentes,
+      List<String> titulosEstudosExistentes) {
     Objects.requireNonNull(item, "item");
     Objects.requireNonNull(itensDaCaptura, "itensDaCaptura");
     Objects.requireNonNull(titulosTarefasExistentes, "titulosTarefasExistentes");
+    Objects.requireNonNull(titulosEstudosExistentes, "titulosEstudosExistentes");
     Map<String, String> erros = validarCampos(item);
     if (!erros.isEmpty()) {
       return new AvaliacaoDeItem(StatusItemCaptura.INVALIDO, MOTIVO_INVALIDO, erros);
     }
     String normalizado = item.tituloNormalizado();
     if (!item.forcarNovo()) {
+      for (String existente : titulosEstudosExistentes) {
+        if (normalizar(existente).equals(normalizado)) {
+          return new AvaliacaoDeItem(
+              StatusItemCaptura.PENDENTE_DUPLICATA,
+              "Já existe um estudo com este título: “"
+                  + existente.trim()
+                  + "”. Confira antes de criar outro registro.",
+              Map.of());
+        }
+      }
       for (String existente : titulosTarefasExistentes) {
         if (normalizar(existente).equals(normalizado)) {
           return new AvaliacaoDeItem(
@@ -104,9 +113,6 @@ public final class AvaliadorDeItens {
     }
     if (item.origemAmbigua() && !item.ambiguidadeResolvida()) {
       return new AvaliacaoDeItem(StatusItemCaptura.PENDENTE_REVISAO, MOTIVO_REVISAO, Map.of());
-    }
-    if (item.tipo() == TipoItemCaptura.ESTUDO) {
-      return new AvaliacaoDeItem(StatusItemCaptura.PENDENTE_ESTUDO, MOTIVO_ESTUDO, Map.of());
     }
     return new AvaliacaoDeItem(StatusItemCaptura.PRONTO, "", Map.of());
   }

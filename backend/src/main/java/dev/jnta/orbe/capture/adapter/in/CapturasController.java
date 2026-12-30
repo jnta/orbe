@@ -332,7 +332,7 @@ public class CapturasController {
   @PostMapping("/{id}/confirmar")
   @Operation(
       operationId = "confirmarCaptura",
-      summary = "Confirma explicitamente itens prontos (tarefas), de forma idempotente")
+      summary = "Confirma explicitamente itens prontos (tarefas e estudos), de forma idempotente")
   @ApiResponses({
     @ApiResponse(
         responseCode = "200",

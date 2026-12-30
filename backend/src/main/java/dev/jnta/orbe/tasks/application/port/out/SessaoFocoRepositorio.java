@@ -17,5 +17,7 @@ public interface SessaoFocoRepositorio {
 
   List<SessaoFoco> listarEncerradas();
 
+  List<SessaoFoco> listarEncerradasPorTarefa(UUID tarefaId);
+
   List<SessaoFoco> listarTodas();
 }

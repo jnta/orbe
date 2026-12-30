@@ -65,6 +65,19 @@ class TarefaTest {
   }
 
   @Test
+  void reabrirVoltaParaAbertaEIncrementaVersaoUmaVez() {
+    Tarefa concluida = Tarefa.criar(UUID.randomUUID(), "Reabrir", T0).concluir(T0.plusSeconds(10));
+    Instant t1 = T0.plusSeconds(20);
+    Tarefa reaberta = concluida.reabrir(t1);
+
+    assertThat(reaberta.status()).isEqualTo(StatusTarefa.ABERTA);
+    assertThat(reaberta.atualizadaEm()).isEqualTo(t1);
+    assertThat(reaberta.versao()).isEqualTo(2);
+    assertThat(reaberta.aberta()).isTrue();
+    assertThat(reaberta.reabrir(T0.plusSeconds(30))).isSameAs(reaberta);
+  }
+
+  @Test
   void concluirDuasVezesEIdempotenteENaoAvancaVersao() {
     Tarefa concluida =
         Tarefa.criar(UUID.randomUUID(), "Fechar ciclo", T0).concluir(T0.plusSeconds(10));

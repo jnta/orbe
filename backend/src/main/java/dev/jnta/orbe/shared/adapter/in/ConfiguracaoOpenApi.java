@@ -24,7 +24,7 @@ public class ConfiguracaoOpenApi {
                 .title("Orbe API")
                 .version("v1")
                 .description(
-                    "Contrato público do Orbe (Tasks/Focus, Hoje e Captura textual). Sessão em"
+                    "Contrato público do Orbe (Tasks/Focus, Hoje, Captura textual e Estudos). Sessão em"
                         + " cookie HttpOnly; mutações exigem token CSRF no cabeçalho"
                         + " X-XSRF-TOKEN."))
         .components(

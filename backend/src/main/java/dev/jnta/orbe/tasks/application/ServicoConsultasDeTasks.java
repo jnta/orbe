@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -100,6 +101,20 @@ public class ServicoConsultasDeTasks implements ConsultasDeTasks, ComandosDeTask
   @Transactional
   public TarefaResumo criarTarefa(String titulo) {
     Tarefa tarefa = servicoTarefas.criar(titulo);
+    return new TarefaResumo(tarefa.id(), tarefa.titulo());
+  }
+
+  @Override
+  @Transactional
+  public TarefaResumo concluirTarefa(UUID tarefaId) {
+    Tarefa tarefa = servicoTarefas.concluir(tarefaId);
+    return new TarefaResumo(tarefa.id(), tarefa.titulo());
+  }
+
+  @Override
+  @Transactional
+  public TarefaResumo reabrirTarefa(UUID tarefaId) {
+    Tarefa tarefa = servicoTarefas.reabrir(tarefaId);
     return new TarefaResumo(tarefa.id(), tarefa.titulo());
   }
 }

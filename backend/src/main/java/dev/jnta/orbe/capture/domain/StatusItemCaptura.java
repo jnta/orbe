@@ -7,7 +7,6 @@ public enum StatusItemCaptura {
   PRONTO("pronto"),
   PENDENTE_DUPLICATA("pendente_duplicata"),
   PENDENTE_REVISAO("pendente_revisao"),
-  PENDENTE_ESTUDO("pendente_estudo"),
   INVALIDO("invalido");
 
   private final String valor;
@@ -26,7 +25,6 @@ public enum StatusItemCaptura {
       case "pronto" -> PRONTO;
       case "pendente_duplicata" -> PENDENTE_DUPLICATA;
       case "pendente_revisao" -> PENDENTE_REVISAO;
-      case "pendente_estudo" -> PENDENTE_ESTUDO;
       case "invalido" -> INVALIDO;
       default -> throw new IllegalArgumentException("Status de item inválido: " + valor);
     };
