@@ -485,11 +485,24 @@ test('Captura textual global: atalho, revisão editável, pendência, rascunho, 
   await entrar(page);
   await page.getByRole('link', { name: 'Tasks', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible();
+  const larguraViewportCaptura = page.viewportSize()?.width ?? 1440;
+  if (larguraViewportCaptura <= 760) {
+    const cabecalhoMobile = page.locator('.shell__mobile');
+    await expect(cabecalhoMobile).toBeVisible();
+    const alturaSemFoco = (await cabecalhoMobile.boundingBox())?.height ?? 999;
+    expect(alturaSemFoco).toBeLessThanOrEqual(120);
+    await expect(page.locator('.shell__mobile .shell__captura .kbd')).toBeHidden();
+  }
   await page.getByRole('button', { name: 'Iniciar foco em Preparar apresentação' }).click();
   await expect(page.getByRole('button', { name: 'Pausar foco' })).toBeVisible();
+  if (larguraViewportCaptura <= 760) {
+    const cabecalhoComFoco = await page.locator('.shell__mobile').boundingBox();
+    expect(cabecalhoComFoco?.height ?? 999).toBeLessThanOrEqual(180);
+    await expect(page.locator('.shell__mobile .focus-chip--ativo')).toBeVisible();
+  }
   await expect(page.getByRole('link', { name: /Em foco/ })).toBeVisible();
 
-  const botaoCaptura = page.locator('.shell__captura');
+  const botaoCaptura = page.locator('.shell__captura:visible');
   await expect(botaoCaptura).toBeVisible();
   await botaoCaptura.click();
   const dialogo = page.getByRole('dialog');
@@ -501,10 +514,28 @@ test('Captura textual global: atalho, revisão editável, pendência, rascunho, 
   await verificarSemOverflowNoDialogo(page, 'Captura escrevendo');
   await verificarAlvo(page.locator('.dialogo__cabecalho .orbe-icon-button'), 'fechar captura');
   await verificarAlvo(botaoCaptura, 'botão capturar');
+  const larguraViewport = page.viewportSize()?.width ?? 1440;
+  const caixaDialogoInicial = await dialogo.boundingBox();
+  const larguraEsperadaDialogo = larguraViewport <= 760 ? larguraViewport - 16 : 680;
+  expect(Math.abs((caixaDialogoInicial?.width ?? 0) - larguraEsperadaDialogo)).toBeLessThanOrEqual(
+    2,
+  );
 
-  const tempoAntes = await page.locator('.focus-chip__tempo').textContent();
+  const fecharDialogo = dialogo.getByRole('button', { name: 'Fechar captura' });
+  await fecharDialogo.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(dialogo.getByRole('button', { name: 'Interpretar' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(fecharDialogo).toBeFocused();
+  await page.getByLabel('O que você quer registrar?').focus();
+
+  const tempoAntes = await page
+    .locator('.focus-chip--ativo:visible .focus-chip__tempo')
+    .textContent();
   await page.waitForTimeout(1200);
-  const tempoDepois = await page.locator('.focus-chip__tempo').textContent();
+  const tempoDepois = await page
+    .locator('.focus-chip--ativo:visible .focus-chip__tempo')
+    .textContent();
   expect(tempoDepois).not.toBe(tempoAntes);
 
   await page.keyboard.press('Escape');
@@ -540,6 +571,13 @@ test('Captura textual global: atalho, revisão editável, pendência, rascunho, 
   await verificarSemOverflowNoDialogo(page, 'Captura revisando');
   await verificarAlvo(botaoConfirmar, 'confirmar itens prontos');
   await verificarAlvo(itemPronto.getByRole('button', { name: /Descartar item/ }), 'descartar item');
+  if (larguraViewport <= 760) {
+    const caixaRodape = await dialogo.locator('.dialogo__rodape').boundingBox();
+    expect(caixaRodape?.height ?? 999).toBeLessThanOrEqual(132);
+    const caixaConfirmar = await botaoConfirmar.boundingBox();
+    const caixaDialogoRevisao = await dialogo.boundingBox();
+    expect(caixaConfirmar?.width ?? 0).toBeGreaterThan((caixaDialogoRevisao?.width ?? 0) - 40);
+  }
 
   const tituloItem3 = itemPronto.getByLabel('Título do item 3');
   await tituloItem3.fill('');
@@ -565,10 +603,54 @@ test('Captura textual global: atalho, revisão editável, pendência, rascunho, 
   await expect(botaoCaptura).toBeFocused();
   await expect(botaoCaptura).toContainText('2 pendentes');
 
+  if (larguraViewport > 760) {
+    const botaoRecolher = page.getByRole('button', { name: 'Recolher navegação' });
+    await botaoRecolher.click();
+    const botaoExpandir = page.getByRole('button', { name: 'Expandir navegação' });
+    await expect(botaoExpandir).toHaveAttribute('aria-expanded', 'false');
+    await expect(botaoExpandir).toBeFocused();
+    const aside = page.locator('.shell__aside');
+    const medidasRail = await aside.evaluate((elemento) => {
+      const retangulo = elemento.getBoundingClientRect();
+      return {
+        clientWidth: elemento.clientWidth,
+        scrollWidth: elemento.scrollWidth,
+        left: retangulo.left,
+        right: retangulo.right,
+      };
+    });
+    expect(medidasRail.scrollWidth).toBeLessThanOrEqual(medidasRail.clientWidth + 1);
+    await verificarAlvo(botaoExpandir, 'expandir navegação no rail');
+    const caixaExpandir = await botaoExpandir.boundingBox();
+    expect(caixaExpandir?.x ?? 0).toBeGreaterThanOrEqual(medidasRail.left);
+    expect((caixaExpandir?.x ?? 0) + (caixaExpandir?.width ?? 0)).toBeLessThanOrEqual(
+      medidasRail.right + 1,
+    );
+    const botaoCapturaRail = page.locator('.shell__captura:visible');
+    await verificarAlvo(botaoCapturaRail, 'capturar no rail');
+    await expect(botaoCapturaRail.locator('.captura-badge')).toBeVisible();
+    await expect(botaoCapturaRail.locator('.captura-badge__contagem')).toHaveText('2');
+    const focoRail = page.locator('.focus-chip--ativo:visible');
+    await expect(focoRail).toBeVisible();
+    await expect(focoRail.locator('.focus-chip__tempo')).toBeVisible();
+    await verificarAxe(page, 'Shell recolhido com foco e pendência');
+    await verificarSemOverflow(page, 'Shell recolhido');
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Expandir navegação' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    await page.getByRole('button', { name: 'Expandir navegação' }).click();
+    await expect(page.getByRole('button', { name: 'Recolher navegação' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  }
+
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible();
-  await expect(page.locator('.shell__captura')).toContainText('2 pendentes');
-  await expect(page.locator('.focus-chip')).toContainText('Em foco');
+  await expect(page.locator('.shell__captura:visible')).toContainText('2 pendentes');
+  await expect(page.locator('.focus-chip--ativo:visible')).toContainText('Em foco');
   await page.keyboard.press('c');
   await expect(dialogo).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Revisar itens', level: 2 })).toBeVisible();
@@ -584,7 +666,7 @@ test('Captura textual global: atalho, revisão editável, pendência, rascunho, 
   await expect(dialogo.locator('.lista-criados')).toContainText('Enviar proposta final');
   await expect(dialogo).toContainText('2 itens pendentes continuam no rascunho para revisão.');
   await expect(dialogo).toContainText('Nada pendente foi gravado.');
-  await expect(page.locator('.shell__captura')).toContainText('2 pendentes');
+  await expect(page.locator('.shell__captura:visible')).toContainText('2 pendentes');
   await verificarAxe(page, 'Captura resultado');
   await verificarSemOverflow(page, 'Captura resultado');
   await verificarSemOverflowNoDialogo(page, 'Captura resultado');
@@ -601,7 +683,7 @@ test('Captura textual global: atalho, revisão editável, pendência, rascunho, 
   await expect(page.locator('.task-item').filter({ hasText: 'Ligar para o dentista' })).toHaveCount(
     1,
   );
-  await expect(page.locator('.focus-chip')).toContainText('Em foco');
+  await expect(page.locator('.focus-chip--ativo:visible')).toContainText('Em foco');
 
   await page.getByRole('button', { name: /Capturar/ }).click();
   await expect(page.getByRole('heading', { name: 'Revisar itens', level: 2 })).toBeVisible();
@@ -617,10 +699,10 @@ test('Captura textual global: atalho, revisão editável, pendência, rascunho, 
   await expect(page.locator('#anuncio-captura')).toContainText(
     'Captura descartada. Nada foi gravado.',
   );
-  await expect(page.locator('.shell__captura .captura-badge')).toHaveCount(0);
+  await expect(page.locator('.shell__captura:visible .captura-badge')).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible();
-  await expect(page.locator('.shell__captura .captura-badge')).toHaveCount(0);
+  await expect(page.locator('.shell__captura:visible .captura-badge')).toHaveCount(0);
   await expect(page.locator('.task-item').filter({ hasText: 'Estudar estatística' })).toHaveCount(
     0,
   );
@@ -661,4 +743,243 @@ test('Captura textual global: validação, erro de interpretação mantém o tex
   await expect(page.locator('.item-captura')).toHaveCount(1);
   await expect(page.locator('.item-captura')).toContainText('Pronto para confirmar');
   await expect(page.getByRole('button', { name: 'Confirmar 1 item pronto' })).toBeEnabled();
+});
+
+test('Polimento: validação de Login, navegação com título/foco, shell recolhido/mobile e 404', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveTitle('Entrar · Orbe');
+
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page.getByRole('alert')).toContainText('Informe o usuário. Informe a senha.');
+  const campoUsuario = page.getByLabel('Usuário', { exact: true });
+  const campoSenha = page.getByLabel('Senha', { exact: true });
+  await expect(campoUsuario).toHaveAttribute('aria-invalid', 'true');
+  await expect(campoSenha).toHaveAttribute('aria-invalid', 'true');
+  await expect(campoUsuario).toBeFocused();
+  await verificarAxe(page, 'Login validação vazia');
+
+  await campoUsuario.fill(usuario);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page.getByRole('alert')).toContainText('Informe a senha.');
+  await expect(page.getByRole('alert')).not.toContainText('Informe o usuário.');
+  await expect(campoUsuario).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(campoSenha).toHaveAttribute('aria-invalid', 'true');
+  await expect(campoSenha).toBeFocused();
+
+  await campoSenha.fill(senha);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { name: 'Hoje', level: 1 })).toBeVisible();
+  await expect(page).toHaveTitle('Hoje · Orbe');
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe(
+    'dark',
+  );
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Pular para o conteúdo' })).toBeFocused();
+
+  const linkHoje = page.locator('.shell__link:visible').filter({ hasText: 'Hoje' });
+  const linkTasks = page.locator('.shell__link:visible').filter({ hasText: 'Tasks' });
+  await expect(linkHoje).toHaveAttribute('aria-current', 'page');
+  const pesoAtivo = await linkHoje.evaluate((elemento) => getComputedStyle(elemento).fontWeight);
+  const pesoInativo = await linkTasks.evaluate((elemento) => getComputedStyle(elemento).fontWeight);
+  expect(pesoAtivo).toBe('700');
+  expect(pesoInativo).toBe('400');
+  await verificarAxe(page, 'Hoje com shell polido');
+  await verificarSemOverflow(page, 'Hoje com shell polido');
+
+  await linkTasks.click();
+  await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible();
+  await expect(page).toHaveTitle('Tasks · Orbe');
+  await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeFocused();
+  await expect(linkTasks).toHaveAttribute('aria-current', 'page');
+  await expect(linkHoje).not.toHaveAttribute('aria-current', 'page');
+  const paginaTasks = page.locator('.page:visible');
+  await expect(paginaTasks).toHaveAttribute('data-orbe', 'global');
+  await expect(paginaTasks).toHaveAttribute('data-density', 'operational');
+  await verificarAxe(page, 'Tasks com shell polido');
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveTitle('Hoje · Orbe');
+  await expect(page.getByRole('heading', { name: 'Hoje', level: 1 })).toBeFocused();
+
+  await page.goto('/estudos');
+  await expect(page).toHaveTitle('Página não encontrada · Orbe');
+  await expect(
+    page.getByRole('heading', { name: 'Página não encontrada', level: 1 }),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ir para Hoje', exact: true })).toBeVisible();
+  await verificarAxe(page, 'Rota não encontrada');
+  await verificarSemOverflow(page, 'Rota não encontrada');
+  await page.getByRole('link', { name: 'Ir para Hoje', exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { name: 'Hoje', level: 1 })).toBeVisible();
+  await expect(page).toHaveTitle('Hoje · Orbe');
+
+  const viewport = page.viewportSize();
+  const mobile = (viewport?.width ?? 1440) <= 760;
+  if (mobile) {
+    const cabecalho = page.locator('.shell__mobile');
+    await expect(cabecalho).toBeVisible();
+    await expect(page.locator('.shell__aside')).toBeHidden();
+    const altura = (await cabecalho.boundingBox())?.height ?? 999;
+    expect(altura).toBeLessThanOrEqual(120);
+    await expect(page.locator('.shell__mobile .shell__captura .kbd')).toBeHidden();
+    const marcaMobile = cabecalho.locator('.shell__marca');
+    const usuarioMobile = cabecalho.locator('.shell__usuario');
+    const botaoCapturarMobile = cabecalho.locator('.shell__captura');
+    const botaoSairMobile = cabecalho.locator('.shell__logout');
+    await expect(usuarioMobile).toBeVisible();
+    await expect(botaoCapturarMobile).toContainText('Capturar');
+    await expect(botaoSairMobile).toHaveAttribute('aria-label', /Sair da conta/);
+    await verificarAlvo(botaoCapturarMobile, 'Capturar mobile');
+    await verificarAlvo(botaoSairMobile, 'Sair mobile');
+    const caixaMarca = await marcaMobile.boundingBox();
+    const caixaUsuario = await usuarioMobile.boundingBox();
+    const caixaCapturar = await botaoCapturarMobile.boundingBox();
+    const caixaSair = await botaoSairMobile.boundingBox();
+    expect(caixaUsuario?.x ?? 0).toBeGreaterThanOrEqual(
+      (caixaMarca?.x ?? 0) + (caixaMarca?.width ?? 0) - 1,
+    );
+    expect(caixaCapturar?.x ?? 0).toBeGreaterThan(caixaUsuario?.x ?? 0);
+    expect(caixaSair?.x ?? 0).toBeGreaterThan(caixaCapturar?.x ?? 0);
+    expect(Math.abs((caixaCapturar?.y ?? 0) - (caixaSair?.y ?? 0))).toBeLessThanOrEqual(2);
+    const linksMobile = cabecalho.locator('.shell__link');
+    await expect(linksMobile).toHaveCount(2);
+    for (const link of await linksMobile.all()) {
+      await verificarAlvo(link, 'link de navegação mobile');
+    }
+    await verificarAxe(page, 'Shell mobile compacto');
+    await verificarSemOverflow(page, 'Shell mobile compacto');
+
+    await page.setViewportSize({ width: 320, height: 700 });
+    await expect(page.locator('.shell__mobile')).toBeVisible();
+    await verificarSemOverflow(page, 'Shell mobile 320px');
+    const altura320 = (await page.locator('.shell__mobile').boundingBox())?.height ?? 999;
+    expect(altura320).toBeLessThanOrEqual(120);
+    await expect(page.locator('.shell__mobile .shell__captura-texto')).toBeVisible();
+    const usuarioEm320 = await page
+      .locator('.shell__mobile .shell__usuario')
+      .evaluate((elemento) => getComputedStyle(elemento).clipPath);
+    expect(usuarioEm320).toContain('inset');
+    await verificarAxe(page, 'Shell mobile 320px');
+    await page.setViewportSize({ width: 390, height: 844 });
+  } else {
+    const aside = page.locator('.shell__aside');
+    await expect(aside).toBeVisible();
+    const caixaAside = await aside.boundingBox();
+    expect(caixaAside?.width ?? 0).toBeGreaterThanOrEqual(231);
+    const botaoRecolher = page.getByRole('button', { name: 'Recolher navegação' });
+    await expect(botaoRecolher).toHaveAttribute('aria-expanded', 'true');
+    await botaoRecolher.click();
+    const botaoExpandir = page.getByRole('button', { name: 'Expandir navegação' });
+    await expect(botaoExpandir).toHaveAttribute('aria-expanded', 'false');
+    await expect(botaoExpandir).toBeFocused();
+    const medidasRail = await aside.evaluate((elemento) => {
+      const retangulo = elemento.getBoundingClientRect();
+      return {
+        clientWidth: elemento.clientWidth,
+        scrollWidth: elemento.scrollWidth,
+        left: retangulo.left,
+        right: retangulo.right,
+      };
+    });
+    expect(medidasRail.scrollWidth).toBeLessThanOrEqual(medidasRail.clientWidth + 1);
+    const caixaExpandir = await botaoExpandir.boundingBox();
+    expect(caixaExpandir?.x ?? 0).toBeGreaterThanOrEqual(medidasRail.left);
+    expect((caixaExpandir?.x ?? 0) + (caixaExpandir?.width ?? 0)).toBeLessThanOrEqual(
+      medidasRail.right + 1,
+    );
+    await verificarAlvo(botaoExpandir, 'expandir navegação');
+    await verificarAlvo(page.locator('.shell__captura:visible'), 'capturar no rail');
+    await expect(page.locator('.shell__mobile')).toBeHidden();
+    await expect(page.locator('.shell__captura:visible .captura-badge')).toHaveCount(0);
+    await expect(page.locator('.focus-chip--vazio:visible')).toHaveCount(0);
+    await verificarAxe(page, 'Shell recolhido');
+    await verificarSemOverflow(page, 'Shell recolhido');
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Expandir navegação' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    await page.getByRole('button', { name: 'Expandir navegação' }).click();
+    await expect(page.getByRole('button', { name: 'Recolher navegação' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await page.getByRole('button', { name: 'Recolher navegação' }).click();
+    await expect(page.getByRole('button', { name: 'Expandir navegação' })).toBeVisible();
+  }
+});
+
+test('Polimento: estados de erro/carregando de Hoje/Tasks e anúncio de sucesso', async ({
+  page,
+}) => {
+  await entrar(page);
+
+  await page.route('**/api/v1/hoje', async (rota) => {
+    await rota.fulfill({
+      status: 503,
+      contentType: 'application/problem+json',
+      body: JSON.stringify({
+        type: 'about:blank',
+        title: 'Serviço indisponível',
+        status: 503,
+        detail: 'Hoje indisponível no momento.',
+        instance: '/api/v1/hoje',
+      }),
+    });
+  });
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Hoje', level: 1 })).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('Não foi possível atualizar Hoje.');
+  await expect(page.locator('.esqueleto--data')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Tentar novamente' })).toBeVisible();
+  await verificarAxe(page, 'Hoje erro inicial');
+  await verificarSemOverflow(page, 'Hoje erro inicial');
+  await page.unroute('**/api/v1/hoje');
+  await page.getByRole('button', { name: 'Tentar novamente' }).click();
+  await expect(page.getByRole('heading', { name: 'Próximo compromisso' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  await page.route('**/api/v1/tarefas', async (rota) => {
+    await new Promise((resolver) => setTimeout(resolver, 800));
+    await rota.fulfill({
+      status: 503,
+      contentType: 'application/problem+json',
+      body: JSON.stringify({
+        type: 'about:blank',
+        title: 'Serviço indisponível',
+        status: 503,
+        detail: 'Tarefas indisponíveis no momento.',
+        instance: '/api/v1/tarefas',
+      }),
+    });
+  });
+  await page.getByRole('link', { name: 'Tasks', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible();
+  await expect(page.getByText('Carregando tarefas…', { exact: true })).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('Não foi possível carregar as tarefas.');
+  await verificarAxe(page, 'Tasks erro de carregamento');
+  await verificarSemOverflow(page, 'Tasks erro de carregamento');
+  await page.unroute('**/api/v1/tarefas');
+  await page.getByRole('button', { name: 'Tentar novamente' }).click();
+  await expect(page.getByText('Sem registro', { exact: true })).toHaveCount(3);
+
+  const titulo = 'Tarefa polida';
+  const campoTitulo = page.getByLabel('Título da tarefa');
+  await campoTitulo.fill(titulo);
+  await page.getByRole('button', { name: 'Criar tarefa' }).click();
+  await expect(page.locator('.task-item').filter({ hasText: titulo })).toBeVisible();
+  await expect(page.locator('.page > .sr-only[role="status"]')).toContainText(
+    `Tarefa “${titulo}” criada.`,
+  );
+  await expect(campoTitulo).toBeFocused();
+  await expect(campoTitulo).toHaveValue('');
+  await verificarAxe(page, 'Tasks com sucesso anunciado');
+  await verificarSemOverflow(page, 'Tasks com sucesso anunciado');
 });
