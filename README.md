@@ -160,6 +160,7 @@ Limitações conhecidas deste recorte: sessão e limite de tentativas vivem em m
 | [Plano técnico — Hoje real (#7)](docs/planos/hoje-real.md) | Módulo `today`, API pública de `tasks`, regras de cálculo/descoberta, contrato `0` × `null`, UI e evidências |
 | [Plano técnico — Captura textual global (#8)](docs/planos/captura-textual.md) | Módulo `capture`, `InterpretadorDeCaptura` determinístico, regras de status/duplicata/idempotência, contrato REST, UI e evidências |
 | [Plano UX/UI — Rotina diária](docs/planos/rotina-diaria.md) | Plano e protótipo aprovados de Hoje, Captura e Estudos |
+| [Plano de polimento de frontend (#15)](docs/planos/polimento-frontend.md) | Diagnóstico e especificação de shell/menu, padronização visual e mobile (Vitrine) |
 | [Design System 2.0](docs/design-system/README.md) | Tokens, marca, Inter + OFL e HTML de referência |
 | [Legacy Orbit](docs/legacy-orbit/README.md) | Documentos antigos supersedidos |
 
