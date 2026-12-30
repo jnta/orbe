@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 import type {
   DecisaoConclusao,
@@ -46,7 +46,7 @@ function DialogoBase({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const tituloRef = useRef<HTMLHeadingElement>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialogo = dialogRef.current;
     if (dialogo === null) return undefined;
     if (!dialogo.open) {

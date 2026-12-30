@@ -56,6 +56,7 @@ export function TasksPage() {
     cliente.setQueryData(chaves.focoAtivo, estado);
     void cliente.invalidateQueries({ queryKey: chaves.focoAtivo });
     void cliente.invalidateQueries({ queryKey: chaves.focoHistorico });
+    void cliente.invalidateQueries({ queryKey: chaves.estudos });
   }
 
   const criar = useMutation({
@@ -76,7 +77,10 @@ export function TasksPage() {
     onSuccess: async (tarefaConcluida) => {
       setErroAcao(null);
       setAnuncio(`Tarefa “${tarefaConcluida.titulo}” concluída.`);
-      await cliente.invalidateQueries({ queryKey: chaves.tarefas });
+      await Promise.all([
+        cliente.invalidateQueries({ queryKey: chaves.tarefas }),
+        cliente.invalidateQueries({ queryKey: chaves.estudos }),
+      ]);
     },
     onError: aoErroDaAcao,
   });

@@ -2086,6 +2086,14 @@ dialog.orbe-dialog::backdrop {
   overflow-wrap: anywhere;
 }
 
+.estudo-erro-acao {
+  align-items: center;
+}
+
+.estudo-erro-acao .orbe-alert {
+  flex: 1 1 280px;
+}
+
 .estudo-referencia-link {
   display: inline-flex;
   align-items: center;

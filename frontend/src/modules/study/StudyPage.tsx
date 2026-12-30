@@ -70,6 +70,16 @@ interface DialogoEncerrarEstado {
 
 const RESUMO_VAZIO = { totalSessoes: 0, totalDuracaoMs: 0 };
 
+class ErroTrocaFoco extends Error {
+  readonly focoEncerrado: boolean;
+
+  constructor(mensagem: string, focoEncerrado: boolean) {
+    super(mensagem);
+    this.name = 'ErroTrocaFoco';
+    this.focoEncerrado = focoEncerrado;
+  }
+}
+
 function EsqueletoEstudos() {
   return (
     <EstadoCarregando texto="Carregando Estudos…" className="estudos-carregando">
@@ -126,6 +136,7 @@ export function StudyPage() {
   const [anuncio, setAnuncio] = useState('');
   const [erroAcao, setErroAcao] = useState<string | null>(null);
   const [erroDialogo, setErroDialogo] = useState<string | null>(null);
+  const [retryInicioItemId, setRetryInicioItemId] = useState<string | null>(null);
   const [dialogoFocoItemId, setDialogoFocoItemId] = useState<string | null>(null);
   const [dialogoEstudoOcupadoItemId, setDialogoEstudoOcupadoItemId] = useState<string | null>(null);
   const [dialogoEncerrar, setDialogoEncerrar] = useState<DialogoEncerrarEstado | null>(null);
@@ -163,7 +174,7 @@ export function StudyPage() {
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
   }
 
-  function fecharDialogosComFoco(focoFallback?: () => void) {
+  function fecharDialogosComFoco(focoFallback?: () => void, preferirFallback = false) {
     setDialogoFocoItemId(null);
     setDialogoEstudoOcupadoItemId(null);
     setErroDialogo(null);
@@ -171,13 +182,24 @@ export function StudyPage() {
     origemDialogoRef.current = null;
     window.setTimeout(() => {
       if (
+        !preferirFallback &&
         origem instanceof HTMLElement &&
         origem.isConnected &&
         !(origem instanceof HTMLButtonElement && origem.disabled)
       ) {
         origem.focus();
-      } else {
-        focoFallback?.();
+        return;
+      }
+      if (focoFallback !== undefined) {
+        focoFallback();
+        return;
+      }
+      if (
+        origem instanceof HTMLElement &&
+        origem.isConnected &&
+        !(origem instanceof HTMLButtonElement && origem.disabled)
+      ) {
+        origem.focus();
       }
     }, 0);
   }
@@ -307,27 +329,43 @@ export function StudyPage() {
       setDialogoEstudoOcupadoItemId(null);
       setErroDialogo(null);
       setErroAcao(null);
+      setRetryInicioItemId(null);
       origemDialogoRef.current = null;
       setAnuncio(`Sessão de estudo iniciada em “${sessao.itemTitulo}”.`);
       await invalidarFocoEEstudos();
       focarTituloSessao();
     },
     onError: (erro) => {
-      setErroAcao(mensagemDeErro(erro));
+      const mensagem = mensagemDeErro(erro);
+      setErroAcao(mensagem);
+      setAnuncio(mensagem);
       void invalidarFocoEEstudos();
     },
   });
 
   const trocarFoco = useMutation({
     mutationFn: async ({ focoId, itemId }: { focoId: string; itemId: string }) => {
-      await encerrarFoco(focoId);
-      return iniciarSessaoEstudo(itemId);
+      let focoEncerrado = false;
+      try {
+        await encerrarFoco(focoId);
+        focoEncerrado = true;
+        return await iniciarSessaoEstudo(itemId);
+      } catch (erro) {
+        const detalhe = mensagemDeErro(erro);
+        throw new ErroTrocaFoco(
+          focoEncerrado
+            ? `Foco atual encerrado, mas a sessão de estudo não foi iniciada. ${detalhe}`
+            : `Não foi possível encerrar o foco atual. ${detalhe}`,
+          focoEncerrado,
+        );
+      }
     },
     onSuccess: async (sessao) => {
       setDialogoFocoItemId(null);
       setDialogoEstudoOcupadoItemId(null);
       setErroDialogo(null);
       setErroAcao(null);
+      setRetryInicioItemId(null);
       origemDialogoRef.current = null;
       setAnuncio(`Foco atual encerrado e sessão de estudo iniciada em “${sessao.itemTitulo}”.`);
       await Promise.all([
@@ -339,9 +377,27 @@ export function StudyPage() {
       ]);
       focarTituloSessao();
     },
-    onError: (erro) => {
-      setErroDialogo(mensagemDeErro(erro));
-      void invalidarFocoEEstudos();
+    onError: (erro, variaveis) => {
+      const mensagem = mensagemDeErro(erro);
+      const focoEncerrado = erro instanceof ErroTrocaFoco && erro.focoEncerrado;
+      setErroAcao(mensagem);
+      setAnuncio(mensagem);
+      if (focoEncerrado) {
+        setDialogoFocoItemId(null);
+        setDialogoEstudoOcupadoItemId(null);
+        setErroDialogo(null);
+        origemDialogoRef.current = null;
+        setRetryInicioItemId(variaveis.itemId);
+      } else {
+        setErroDialogo(mensagem);
+      }
+      void Promise.all([
+        cliente.invalidateQueries({ queryKey: chaves.focoAtivo }),
+        cliente.invalidateQueries({ queryKey: chaves.focoHistorico }),
+        cliente.invalidateQueries({ queryKey: chaves.estudos }),
+        cliente.invalidateQueries({ queryKey: chaves.tarefas }),
+        cliente.invalidateQueries({ queryKey: chaves.hoje }),
+      ]);
     },
   });
 
@@ -442,6 +498,14 @@ export function StudyPage() {
   });
 
   useEffect(() => {
+    if (retryInicioItemId === null) return undefined;
+    const id = window.setTimeout(() => {
+      document.getElementById('tentar-iniciar-estudo')?.focus();
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [retryInicioItemId]);
+
+  useEffect(() => {
     if (ultimoRemovido === null) return undefined;
     const id = window.setTimeout(() => {
       const focoNoAviso = avisoRemocaoRef.current?.contains(document.activeElement) ?? false;
@@ -464,6 +528,7 @@ export function StudyPage() {
   function iniciarItem(item: ItemEstudo) {
     if (item.status === 'concluido') return;
     setErroAcao(null);
+    setRetryInicioItemId(null);
     if (sessaoAberta !== null) {
       if (itemEmFoco !== null) {
         if (itemEmFoco.id === item.id) {
@@ -1015,7 +1080,25 @@ export function StudyPage() {
 
       <RegiaoViva mensagem={anuncio} />
 
-      {erroAcao !== null ? <Alerta>{erroAcao}</Alerta> : null}
+      {erroAcao !== null ? (
+        <div className="acoes-linha estudo-erro-acao" role="group" aria-label="Erro em Estudos">
+          <Alerta>{erroAcao}</Alerta>
+          {retryInicioItemId !== null ? (
+            <Botao
+              id="tentar-iniciar-estudo"
+              variante="secundario"
+              onClick={() => {
+                setErroAcao(null);
+                iniciarSessao.mutate(retryInicioItemId);
+              }}
+              disabled={iniciarSessao.isPending}
+            >
+              <IconePlay />
+              {iniciarSessao.isPending ? 'Iniciando…' : 'Tentar iniciar estudo novamente'}
+            </Botao>
+          ) : null}
+        </div>
+      ) : null}
 
       {estudos.isError ? (
         <BlocoErro
@@ -1262,7 +1345,7 @@ export function StudyPage() {
           aberto
           tituloAtual={itemEmFoco.titulo}
           aoContinuar={() => fecharDialogosComFoco()}
-          aoIrParaSessao={() => fecharDialogosComFoco(irParaSessao)}
+          aoIrParaSessao={() => fecharDialogosComFoco(irParaSessao, true)}
         />
       ) : null}
 

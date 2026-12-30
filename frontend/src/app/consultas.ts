@@ -61,4 +61,5 @@ export const opcoesEstudos = queryOptions({
   queryKey: chaves.estudos,
   queryFn: listarEstudos,
   retry: false,
+  staleTime: 0,
 });

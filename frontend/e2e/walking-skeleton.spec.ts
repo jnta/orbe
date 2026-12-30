@@ -644,8 +644,42 @@ test('Estudos: criar/validar, conflito com foco, referência, sessão com revis�
     .locator('.sessao-estudo')
     .getByRole('button', { name: 'Iniciar sessão de estudo' })
     .click();
+  await page.route('**/api/v1/estudos/*/sessao/iniciar', async (rota) => {
+    if (rota.request().method() !== 'POST') {
+      await rota.continue();
+      return;
+    }
+    await rota.fulfill({
+      status: 503,
+      contentType: 'application/problem+json',
+      body: JSON.stringify({
+        type: 'about:blank',
+        title: 'Serviço indisponível',
+        status: 503,
+        detail: 'Estudos indisponíveis no momento.',
+        instance: '/api/v1/estudos/sessao/iniciar',
+      }),
+    });
+  });
   await page.getByRole('dialog').getByRole('button', { name: 'Encerrar e iniciar estudo' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
+  const alertaTrocaFoco = page
+    .getByRole('alert')
+    .filter({ hasText: 'Foco atual encerrado, mas a sessão de estudo não foi iniciada.' });
+  await expect(alertaTrocaFoco).toBeVisible();
+  await expect(alertaTrocaFoco).toContainText('Estudos indisponíveis no momento.');
+  const botaoTentarNovamenteEstudo = page.getByRole('button', {
+    name: 'Tentar iniciar estudo novamente',
+  });
+  await expect(botaoTentarNovamenteEstudo).toBeVisible();
+  await expect(botaoTentarNovamenteEstudo).toBeFocused();
+  await expect(page.locator('.sessao-estudo')).not.toContainText('Foco de tarefa em andamento');
+  await expect(page.locator('.sessao-estudo')).toContainText('Próxima sessão');
+  await verificarAxe(page, 'Estudos erro ao encerrar foco e iniciar estudo');
+  await verificarSemOverflow(page, 'Estudos erro ao encerrar foco e iniciar estudo');
+  await page.unroute('**/api/v1/estudos/*/sessao/iniciar');
+  await botaoTentarNovamenteEstudo.click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.locator('.sessao-estudo')).toContainText('Estatística — distribuições');
   await expect(page.locator('.sessao-estudo')).toContainText('Em foco');
   await expect(page.getByRole('button', { name: 'Pausar sessão' })).toBeVisible();
@@ -701,8 +735,17 @@ test('Estudos: criar/validar, conflito com foco, referência, sessão com revis�
     }),
   ).toBeVisible();
   await expect(dialogoOcupado).toContainText('Estatística — distribuições');
-  await dialogoOcupado.getByRole('button', { name: 'Continuar na atual' }).click();
+  await dialogoOcupado.getByRole('button', { name: 'Ir para a sessão' }).click();
   await expect(dialogoOcupado).toBeHidden();
+  await expect(page.locator('#titulo-sessao-estudo')).toBeFocused();
+  await itemArquiteturaAtualizado.getByRole('button', { name: 'Iniciar sessão' }).click();
+  const dialogoOcupadoNovamente = page.getByRole('dialog');
+  await expect(dialogoOcupadoNovamente).toBeVisible();
+  await dialogoOcupadoNovamente.getByRole('button', { name: 'Continuar na atual' }).click();
+  await expect(dialogoOcupadoNovamente).toBeHidden();
+  await expect(
+    itemArquiteturaAtualizado.getByRole('button', { name: 'Iniciar sessão' }),
+  ).toBeFocused();
   await verificarAxe(page, 'Estudos sessão ativa');
   await verificarSemOverflow(page, 'Estudos sessão ativa');
 
@@ -853,8 +896,47 @@ test('Estudos: criar/validar, conflito com foco, referência, sessão com revis�
   await expect(page.locator('.estudos-page > .sr-only[role="status"]')).toContainText(
     'Item “Estatística — distribuições” e histórico de 2 sessões removidos.',
   );
-  await verificarAxe(page, 'Estudos após remoção com sessões');
-  await verificarSemOverflow(page, 'Estudos após remoção com sessões');
+
+  // Tarefa compartilhada concluída em Tasks reconcilia o item e permite reabrir em Estudos.
+  await page.locator('.shell__link:visible').filter({ hasText: 'Tasks' }).click();
+  await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible();
+  const tarefaArquitetura = page
+    .locator('.task-item')
+    .filter({ hasText: 'Arquitetura — capítulo 4' });
+  await expect(tarefaArquitetura).toContainText('Aberta');
+  await page.getByRole('button', { name: 'Concluir tarefa Arquitetura — capítulo 4' }).click();
+  await expect(tarefaArquitetura).toContainText('Concluída');
+  await page.locator('.shell__link:visible').filter({ hasText: 'Estudos' }).click();
+  await expect(page.getByRole('heading', { name: 'Estudos', level: 1 })).toBeVisible();
+  const itemArquiteturaConcluido = page
+    .locator('.estudo-item')
+    .filter({ hasText: 'Arquitetura — capítulo 4' });
+  await expect(itemArquiteturaConcluido).toContainText('Concluído');
+  await expect(itemArquiteturaConcluido.getByRole('button', { name: 'Reabrir' })).toBeVisible();
+  await expect(
+    itemArquiteturaConcluido.getByRole('button', { name: 'Iniciar sessão' }),
+  ).toHaveCount(0);
+  await verificarAxe(page, 'Estudos item reconciliado como concluído');
+  await itemArquiteturaConcluido.getByRole('button', { name: 'Reabrir' }).click();
+  await expect(itemArquiteturaConcluido).toContainText('Na fila');
+  await expect(
+    itemArquiteturaConcluido.getByRole('button', { name: 'Iniciar sessão' }),
+  ).toBeVisible();
+  await page.locator('.shell__link:visible').filter({ hasText: 'Tasks' }).click();
+  await expect(
+    page.locator('.task-item').filter({ hasText: 'Arquitetura — capítulo 4' }),
+  ).toContainText('Aberta');
+  await page.locator('.shell__link:visible').filter({ hasText: 'Estudos' }).click();
+  await expect(page.getByRole('heading', { name: 'Estudos', level: 1 })).toBeVisible();
+  const itemArquiteturaIniciar = page
+    .locator('.estudo-item')
+    .filter({ hasText: 'Arquitetura — capítulo 4' });
+  await itemArquiteturaIniciar.getByRole('button', { name: 'Iniciar sessão' }).click();
+  await expect(page.locator('.sessao-estudo')).toContainText('Arquitetura — capítulo 4');
+  await expect(page.locator('.sessao-estudo')).toContainText('Em foco');
+  await expect(page.getByRole('button', { name: 'Pausar sessão' })).toBeVisible();
+  await verificarAxe(page, 'Estudos após reabrir tarefa compartilhada');
+  await verificarSemOverflow(page, 'Estudos após reabrir tarefa compartilhada');
 });
 
 test('Estudos: carregando, erro com cache/retry, revisão atrasada e captura de estudo', async ({
@@ -932,6 +1014,27 @@ test('Estudos: carregando, erro com cache/retry, revisão atrasada e captura de 
   const itemQuimica = page.locator('.estudo-item').filter({ hasText: 'Estudar química' });
   await expect(itemQuimica).toBeVisible();
   await expect(itemQuimica).toContainText('50 min');
+
+  // Sessão de menos de 1 min encerrada por Tasks não entra no histórico/total de Estudos.
+  await page.locator('.shell__link:visible').filter({ hasText: 'Tasks' }).click();
+  await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Iniciar foco em Estudar química' }).click();
+  await expect(page.getByRole('button', { name: 'Pausar foco' })).toBeVisible();
+  await page.getByRole('button', { name: 'Encerrar foco' }).click();
+  await expect(page.getByRole('button', { name: 'Encerrar foco' })).toHaveCount(0);
+  await page.locator('.shell__link:visible').filter({ hasText: 'Estudos' }).click();
+  await expect(page.getByRole('heading', { name: 'Estudos', level: 1 })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Estudos', level: 1 })).toBeVisible();
+  const itemQuimicaAposSessaoCurta = page
+    .locator('.estudo-item')
+    .filter({ hasText: 'Estudar química' });
+  await expect(itemQuimicaAposSessaoCurta).toContainText('0 min estudados · nenhuma sessão');
+  await expect(itemQuimicaAposSessaoCurta.getByRole('button', { name: /Ver sessões/ })).toHaveCount(
+    0,
+  );
+  await expect(page.locator('.resumo-estudo')).toContainText('0 min');
+  await expect(page.locator('.resumo-estudo')).toContainText('Nenhuma sessão registrada.');
 
   // Captura de estudo cria item confirmável e compartilha a tarefa.
   await page.locator('.shell__captura:visible').click();
