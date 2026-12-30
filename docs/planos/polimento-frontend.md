@@ -1,6 +1,6 @@
 # Polimento de frontend — shell/menu, padronização visual e mobile (#15)
 
-- **Status:** diagnóstico Vitrine aprovado; **P0 + P1 + P2 implementados** na branch `fix/polimento-frontend` (Orbe · Obra, §10); aguardando revisão independente + verify da Orbe · Prova e decisão de merge/PR
+- **Status:** concluído; P0 + P1 + P2 implementados (Orbe · Obra); revisão independente + verify APPROVE em `6fcb340`; PR #17 mergeado em `main` (`1b9ca29`, 30/12/2026); aguardando homologação de Jonata
 - **Data:** 30/12/2026
 - **Base do diagnóstico:** `origin/main` em `98ec852` (`Merge pull request #14 from jnta/docs/status-captura`); plano mergeado em `main` no PR #16 (`50fd580`)
 - **Branch/worktree do diagnóstico:** `docs/polimento-frontend-ux` em `/home/jnta/Documents/Code/worktrees/orbe-polimento-frontend-ux`
